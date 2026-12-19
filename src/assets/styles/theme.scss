@@ -410,6 +410,8 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
 // Formulaire d'édition ouvert depuis la fiche : au-dessus d'elle. Monté dans <body> (flex) : sur mobile il
 // n'a ni left ni right et partait hors écran à droite, on l'ancre sur toute la largeur.
 // La barre du bas est cachée par la fiche : posé tout en bas, au-dessus de la zone du geste d'accueil.
+// Ordinateur : le panneau de droite (z-index 7, 420px) recouvrait entièrement le formulaire (z-index 4, ancré en bas à droite)
+@media (min-width: $md) { .location-add { z-index: 1300; border-radius: 14px !important; } }
 .location-add-over .location-add { z-index: 1300; @media (max-width: $md) { left: 0; right: 0; bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); } }
 
 // La bascule Liste/Carte du haut reste masquée sur desktop (elle est dans la barre latérale)

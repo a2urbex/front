@@ -3,6 +3,13 @@ import { useFilterUIStore } from './filterUI';
 import { useLocationStore } from './location';
 import { useMapStore } from './map';
 import { request } from '@/services/api';
+import { RATINGS } from '@/utilities/field';
+
+// Statut terrain : les points invalides ont déjà leur bouton sur la carte
+const FIELD_FILTERS = {
+  statuses: { unvisited: 'Not visited', valid: 'Valid' },
+  ratings: Object.fromEntries(RATINGS.map((r) => [r.key, `${r.emoji} ${r.label}`])),
+};
 
 // Géoloc envoyée uniquement si l'utilisateur l'a déjà autorisée (aucune demande ici)
 const grantedPosition = async () => {
@@ -46,7 +53,7 @@ export const useFilterStore = defineStore('filter', {
         this.fetching = true;
 
         const locationStore = useLocationStore();
-        this.filters = await locationStore.getFilters();
+        this.filters = { ...(await locationStore.getFilters()), ...FIELD_FILTERS };
         // Pays par défaut : réglage du compte > pays détecté > FR
         const country = await resolveDefaultCountry();
         const countryId = country?.countryId != null ? String(country.countryId) : null;

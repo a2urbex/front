@@ -1261,7 +1261,9 @@ body:not(.has-title) #map .map-ctrls { top: calc(12px + #{$sat}); }
   input::placeholder { color: $label-2 !important; opacity: 1; }
 }
 .trip-wipe { flex: none; width: 44px; height: 44px; border: 0; background: none; color: $label-2; font-size: 15px; cursor: pointer; }
-.trip-pin { margin-right: -8px; color: $primary; font-size: 17px; }
+// les deux boutons se touchent : une seule paire, sans l'écart habituel entre éléments de la ligne
+.trip-form .trip-pin { width: 40px; margin-right: -4px; color: $primary; font-size: 17px; }
+.trip-form .trip-wipe:has(+ .trip-pin) { width: 36px; margin-right: -12px; }
 // Choix d'un point sur la carte : consigne à la place de la barre de recherche
 #map .trip-pick {
   position: absolute; z-index: 10; top: calc(12px + #{$sat}); left: 12px; right: 68px;

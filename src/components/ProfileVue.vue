@@ -13,6 +13,8 @@ import { activityLabel, isOnline } from '@/utilities/activity';
 
 const profileStore = useProfileStore();
 const user = computed(() => profileStore.viewProfile);
+// Lien YouTube affiché seulement s'il est en https (un ancien « javascript:… » enregistré ne doit jamais devenir cliquable)
+const safeYoutube = computed(() => (/^https:\/\//i.test(user.value?.youtube || '') ? user.value.youtube : null));
 const route = useRoute();
 const isLoading = computed(() => profileStore.loading);
 const id = route.params.id;
@@ -166,8 +168,8 @@ const copyLink = () => {
       <button class="pf-btn pf-btn--icon" @click="copyLink" aria-label="Copy profile link"><font-awesome-icon :icon="['fas', 'arrow-up-from-bracket']" /></button>
     </div>
 
-    <div v-if="user.youtube || user.instagram || user.tiktok" class="pf-social">
-      <a v-if="user.youtube" :href="user.youtube" target="_blank" rel="noopener" aria-label="YouTube"><font-awesome-icon :icon="['fab', 'Youtube']" /></a>
+    <div v-if="safeYoutube || user.instagram || user.tiktok" class="pf-social">
+      <a v-if="safeYoutube" :href="safeYoutube" target="_blank" rel="noopener" aria-label="YouTube"><font-awesome-icon :icon="['fab', 'Youtube']" /></a>
       <a v-if="user.instagram" :href="'https://instagram.com/' + user.instagram" target="_blank" rel="noopener" aria-label="Instagram"><font-awesome-icon :icon="['fab', 'instagram']" /></a>
       <a v-if="user.tiktok" :href="'https://tiktok.com/@' + user.tiktok" target="_blank" rel="noopener" aria-label="TikTok"><font-awesome-icon :icon="['fab', 'tiktok']" /></a>
     </div>

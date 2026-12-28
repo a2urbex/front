@@ -78,6 +78,8 @@ export const useAuthStore = defineStore('auth', {
             this.token = null;
             this.userProfile = {};
             localStorage.removeItem('authToken');
+            // réponses de l'API gardées hors-ligne (listes, fiches avec statuts perso) : effacées avec la session
+            await window.caches?.delete('a2-lists').catch(() => {});
             window.location.replace('/');
         },
 

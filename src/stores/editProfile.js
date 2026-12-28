@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { useAuthStore } from './auth';
 import { request } from '@/services/api';
 import { toast } from 'vue3-toastify';
 
@@ -64,7 +65,12 @@ export const useEditProfileStore = defineStore('editProfile', {
         async changePassword(passwordData) {
             this.loading = true;
             try {
-                await request('PUT', `${import.meta.env.VITE_ACCOUNT_ENDPOINT}/password`, passwordData);
+                const res = await request('PUT', `${import.meta.env.VITE_ACCOUNT_ENDPOINT}/password`, passwordData);
+                // les autres sessions sont coupées par l'API ; celle-ci continue avec le nouveau jeton
+                if (res?.token) {
+                    localStorage.setItem('authToken', res.token);
+                    useAuthStore().token = res.token;
+                }
 
                 toast.success('Password changed successfully!', {
                     position: toast.POSITION.TOP_CENTER,

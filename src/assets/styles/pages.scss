@@ -83,7 +83,8 @@ input[type='checkbox'], input[type='radio'] { accent-color: $primary; }
 // ===== Accueil (non connecté) : la scène 3D reste, l'interface suit l'app =====
 .home {
   .hero__title { font: 800 clamp(44px, 9vw, 76px)/0.95 $font-display !important; letter-spacing: -0.03em !important; text-transform: none !important; }
-  .hero__title-accent { color: $label !important; opacity: 0.55; }
+  // titre d'une seule couleur : le demi-ton sur « URBEX » ressemblait à une erreur
+  .hero__title-accent { color: inherit !important; opacity: 1; }
   .hero__tagline { font: 600 clamp(19px, 2.6vw, 24px)/1.25 $font-display !important; text-transform: none !important; letter-spacing: -0.01em !important; color: $label !important; }
   .hero__meta, .hero__count { font: 400 15px/20px $font-body !important; color: $label-2 !important; }
   .hero__count { color: $label !important; font-weight: 600 !important; font-variant-numeric: tabular-nums; }
@@ -219,8 +220,7 @@ img:is(.admin-page__user-image, .ld-avatar, .ios-avatar, .me-hero__avatar), .adm
   display: none;
   @media (min-width: $md) {
     display: flex; align-items: flex-start; gap: 12px; max-width: 460px; margin-top: 28px; padding: 14px 16px; border-radius: 14px;
-    background: rgba(28, 28, 30, 0.72); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
-    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+    background: $bg-2; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
     position: relative; z-index: 2;
   }
   &.is-hidden { display: none; }

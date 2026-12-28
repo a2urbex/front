@@ -42,7 +42,7 @@ const deleteFavorite = async () => {
             <p class="ios-action-sheet__title">{{ favorite.name }}</p>
             <template v-if="!sharing">
                 <router-link class="ios-action-sheet__btn" :to="`/favorites/${favorite.id}`" @click="emit('close')"><font-awesome-icon :icon="['fas', 'arrow-right']" />Open list</router-link>
-                <button class="ios-action-sheet__btn" @click="updateVisibility"><font-awesome-icon :icon="['fas', favorite.disabled === 1 ? 'eye' : 'eye-slash']" />{{ favorite.disabled === 1 ? 'Show list on the map' : 'Hide list from the map' }}</button>
+                <button v-if="favorite.name !== 'like'" class="ios-action-sheet__btn" @click="updateVisibility"><font-awesome-icon :icon="['fas', favorite.disabled === 1 ? 'eye' : 'eye-slash']" />{{ favorite.disabled === 1 ? 'Show when saving a spot' : 'Hide when saving a spot' }}</button>
                 <template v-if="favorite.name !== 'like'">
                     <button class="ios-action-sheet__btn" @click="updatePrivacy"><font-awesome-icon :icon="['fas', favorite.share === 1 ? 'lock' : 'lock-open']" />{{ favorite.share === 1 ? 'Make private' : 'Allow sharing by link' }}</button>
                     <button class="ios-action-sheet__btn" @click="sharing = true"><font-awesome-icon :icon="['fas', 'user-plus']" />People<span class="fav-people__count">{{ favorite.users?.length || 1 }}</span></button>

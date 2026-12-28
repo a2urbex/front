@@ -93,7 +93,7 @@ const contributor = computed(() => {
         };
     }
     return {
-        name: 'A2urbex',
+        name: props.location?.contributorHidden ? 'Private member' : 'A2urbex',
         image: '/logox192.png',
         isUser: false,
     };

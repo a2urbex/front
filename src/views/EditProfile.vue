@@ -183,7 +183,7 @@ const handleSubmit = async () => {
                     <span class="ios-switch" :class="{ on: formData.hideActivity }"></span>
                 </button>
             </div>
-            <p class="ios-footer">Only your friends (and admins) can see a private profile. Hide activity removes "Online" and "Last active" from your profile (admins can still see it).</p>
+            <p class="ios-footer">Only your friends (and admins) can see a private profile, or your name on the spots you added. Hide activity removes "Online" and "Last active" from your profile (admins can still see it).</p>
         </section>
 
         <section class="ios-section">

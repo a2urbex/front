@@ -46,6 +46,17 @@ OSRM public : usage raisonnable et non commercial, sans garantie. Attribution OS
 - Une recherche réussie efface la zone ; la pilule List/Map et la barre de zone sont masquées ; l'exploration continue.
 - Accessibilité : `combobox`/`listbox`, `aria-valuetext` sur le slider, `role="status"` et `role="alert"`, cibles de 44 px, focus rendu à l'élément d'origine, `prefers-reduced-motion`.
 
+### Précisions après relecture de la maquette
+
+- `Add all to a list` ouvre `.map-list-picker` : choix de la liste, confirmation avec son nom, message en cas d'échec. La maquette saute cette étape.
+- Toucher un spot (ligne ou point) ouvre `LocationCardDisplay` ; à la fermeture, la liste revient à la même position.
+- L'attribution OSM et `fixthemap` passent au-dessus de la carte de résultat sur mobile.
+- Aucun résultat : `Try a larger distance.`, `Try a larger distance or fewer filters.` si des filtres sont actifs, `Try fewer filters.` à 50 km avec des filtres. À 50 km sans filtre, aucun conseil.
+- `Clear` retire le trajet mais garde les villes pour la session.
+- Toucher un champ rempli sélectionne son texte (à essayer sur iPhone) ; bouton d'effacement dans chaque champ ; le champ actif est surligné.
+- `My location` reste proposé quand on tape « my ».
+- Échap ferme le panneau sur ordinateur, `Show list` porte `aria-expanded`, l'anneau de focus est blanc sur les boutons orange.
+
 ## À corriger avant, dans des commits séparés
 
 1. La déconnexion laisse `sessionStorage` `a2:*` et IndexedDB `a2-keep`, et la clé du cache des spots ignore le compte.

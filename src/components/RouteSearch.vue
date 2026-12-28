@@ -110,16 +110,16 @@ const locateMe = async () => {
   const id = ++locateId;
   locating.value = true;
   setError('');
-  const ok = await position.request();
+  const pos = await position.quick();
   if (id !== locateId) return false; // champ modifié ou formulaire fermé entre-temps
   locating.value = false;
-  if (!ok) {
+  if (!pos) {
     setError(position.error === 'denied' || position.error === 'insecure'
       ? 'Location is blocked. Allow it in your device settings or enter a start.'
       : "Can't find your location. Try again or enter a start.", 'from');
     return false;
   }
-  trip.from = { name: MINE, mine: true, at: Date.now(), lat: position.pos[0], lon: position.pos[1] };
+  trip.from = { name: MINE, mine: true, at: Date.now(), lat: pos[0], lon: pos[1] };
   text.value.from = MINE;
   return true;
 };

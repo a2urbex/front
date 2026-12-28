@@ -41,6 +41,28 @@ export const usePositionStore = defineStore('Position', {
         ),
       );
     },
+    // Départ d'un trajet : une position à quelques centaines de mètres suffit, sans attendre le GPS (10 s et plus en intérieur).
+    // Rend [lat, lon] ou null. `pos` n'est pas touché : la carte et l'exploration ont besoin de la position précise.
+    quick() {
+      if (this.tracking && this.pos) return Promise.resolve([...this.pos]);
+      if (!window.isSecureContext || !navigator.geolocation) {
+        this.error = 'insecure';
+        return Promise.resolve(null);
+      }
+      return new Promise((resolve) =>
+        navigator.geolocation.getCurrentPosition(
+          (p) => {
+            this.error = null;
+            resolve([p.coords.latitude, p.coords.longitude]);
+          },
+          (e) => {
+            this.error = e.code === e.PERMISSION_DENIED ? 'denied' : 'unavailable';
+            resolve(null);
+          },
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 },
+        ),
+      );
+    },
     start() {
       if (this.watchId !== null) return;
       // Hors HTTPS (ex. IP locale), le navigateur bloque la géoloc sans rien demander

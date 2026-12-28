@@ -220,7 +220,7 @@ const typeIcon = (l) => ['fas', (l.categoryIcon || 'fa-map-pin').replace(/^fa-/,
 const broken = ref(new Set());
 const showList = computed(() => count.value > 0 && (desk.value || trip.listOpen));
 const showCard = computed(() => !!trip.result && !(desk.value && trip.formOpen));
-const clear = () => { trip.clear(); focusButton(); };
+const clear = () => { trip.clear(); trip.close(); focusButton(); };
 
 // Hauteur prise en bas de la carte (mobile) : l'attribution et le cadrage du trajet en tiennent compte
 const observer = new ResizeObserver(() => emit('height', desk.value ? 0 : card.value?.offsetHeight || 0));
@@ -330,6 +330,10 @@ onBeforeUnmount(() => {
             <span v-if="trip.loading || locating" class="ios-spinner" aria-hidden="true"></span>
             {{ locating ? 'Locating…' : trip.loading ? 'Finding spots…' : 'Find spots' }}
           </button>
+          <!-- la carte de résultat peut être masquée (page ouverte à droite) : on peut toujours arrêter d'ici -->
+          <div v-if="trip.result" class="ios-group">
+            <button type="button" class="ios-row ios-row--danger" @click="clear">Clear route</button>
+          </div>
         </template>
       </div>
     </section>

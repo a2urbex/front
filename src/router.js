@@ -150,8 +150,24 @@ const router = createRouter({
 
 import { useAuthStore } from '@/stores/auth'
 
+const offlineExploration = () => {
+  if (navigator.onLine !== false) return null
+  try {
+    return JSON.parse(localStorage.getItem('a2-exploration') || 'null')?.favoriteId || null
+  } catch {
+    return null
+  }
+}
+
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
+
+  // Hors réseau, sans session (expirée) mais avec une exploration en cours enregistrée : pas d'écran de connexion
+  // (impossible de se connecter sans réseau), on ouvre directement la liste explorée et sa carte hors ligne.
+  if (!authStore.token && (to.path === '/' || to.meta.requiresAuth)) {
+    const saved = offlineExploration()
+    if (saved && to.path !== `/favorites/${saved}`) return next({ path: `/favorites/${saved}` })
+  }
 
   if (to.meta.requiresAuth && !authStore.token) {
     return next({ path: '/', query: { auth: 'login' } })

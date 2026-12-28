@@ -73,16 +73,20 @@ export const useAuthStore = defineStore('auth', {
 
         // Rechargement complet : aucune donnée de la session précédente (compte démo ou autre compte)
         // ne doit rester en mémoire (points, listes, profil, mode démo, exploration…)
-        async logout() {
+        // expired : session expirée (401), pas un clic sur « Log out ». On garde alors l'exploration en cours et sa carte
+        // hors ligne : sur le terrain, sans réseau, il faut pouvoir la rouvrir même si la session a expiré entre-temps.
+        async logout({ expired = false } = {}) {
             stopDemo();
             this.token = null;
             this.userProfile = {};
             localStorage.removeItem('authToken');
-            // réponses de l'API gardées hors-ligne (listes, fiches avec statuts perso) : effacées avec la session
-            await window.caches?.delete('a2-lists').catch(() => {});
-            localStorage.removeItem('a2-exploration');
-            localStorage.removeItem('a2-offline-map');
-            await window.caches?.delete('a2-offline-tiles').catch(() => {});
+            if (!expired) {
+                // réponses de l'API gardées hors-ligne (listes, fiches avec statuts perso) : effacées avec la session
+                await window.caches?.delete('a2-lists').catch(() => {});
+                localStorage.removeItem('a2-exploration');
+                localStorage.removeItem('a2-offline-map');
+                await window.caches?.delete('a2-offline-tiles').catch(() => {});
+            }
             window.location.replace('/');
         },
 

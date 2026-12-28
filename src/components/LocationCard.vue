@@ -9,6 +9,7 @@ import { statusEmoji } from '@/utilities/field';
 const props = defineProps({
     location: Object,
     tall: { type: Boolean, default: false }, // quinconce : photo en portrait
+    stop: { type: Number, default: 0 }, // itinéraire calculé : numéro d'arrêt
 });
 
 const emit = defineEmits(['open-location']);
@@ -56,6 +57,7 @@ const openLocationCardDisplay = () => {
             </template>
             <span v-else class="spot-card__empty"><font-awesome-icon :icon="['fas', 'image']" /></span>
 
+            <span v-if="stop" class="spot-card__stop" :aria-label="`Stop ${stop}`">{{ stop }}</span>
             <span v-if="statusEmoji(location)" class="spot-card__chip" :class="{ 'is-invalid': location.status === 'invalid' }">{{ statusEmoji(location) }}{{ location.danger ? '⚠️' : '' }}</span>
             <span v-if="isFavorite" class="spot-card__fav" aria-label="Saved"><font-awesome-icon :icon="['fas', 'heart']" /></span>
             <span v-if="distance" class="spot-card__dist">{{ distance }}</span>

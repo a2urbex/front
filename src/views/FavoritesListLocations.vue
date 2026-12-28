@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed, watch, nextTick } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useRoute } from 'vue-router';
 import Title from '@/components/Title.vue';
@@ -8,7 +8,7 @@ import { useMapStore } from '@/stores/map';
 import { useExplorationStore } from '@/stores/exploration';
 import { usePositionStore } from '@/stores/position';
 import { toast } from 'vue3-toastify';
-import { optimizeRoute, googleMapsUrl, wazeUrl, GOOGLE_MAX_STOPS } from '@/utilities/route';
+import { optimizeRoute, googleLegs, wazeUrl } from '@/utilities/route';
 import { formatDistance } from '@/utilities/field';
 
 
@@ -31,6 +31,7 @@ const locationsListItems = computed(() => {
     const rank = new Map(route_.value.order.map((s, i) => [s.id, i]));
     return [...listItems.value].sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
 });
+const stops = computed(() => (route_.value ? new Map(route_.value.order.map((s, i) => [s.id, i + 1])) : null));
 const selectedLocation = ref(null);
 const isLoading = computed(() => favoritesStore.loading);
 
@@ -41,6 +42,13 @@ function showLocationCardDisplay(location) {
 // Visiteur non connecté (lien de partage) : uniquement la carte avec les points de la liste
 const loggedIn = computed(() => !!authStore.token);
 const sharedMissing = ref(false);
+// session expirée sans réseau : la liste explorée est ouverte depuis sa copie hors ligne (voir router.js)
+const offlineGuest = ref(false);
+const syncOnline = () => { offlineGuest.value = !loggedIn.value && navigator.onLine === false; };
+syncOnline();
+window.addEventListener('online', syncOnline);
+window.addEventListener('offline', syncOnline);
+onBeforeUnmount(() => { window.removeEventListener('online', syncOnline); window.removeEventListener('offline', syncOnline); });
 
 onMounted(async () => {
     const id = route.params.id;
@@ -105,8 +113,9 @@ const planRoute = async () => {
     const { order, meters } = optimizeRoute(todo.length ? todo : routable.value, position.pos);
     route_.value = { order, meters, fromHere: !!position.pos };
 };
-const openGoogle = () => window.open(googleMapsUrl(route_.value.order), '_blank', 'noopener');
-const openWaze = () => window.open(wazeUrl(route_.value.order[0]), '_blank', 'noopener');
+const legs = computed(() => (route_.value ? googleLegs(route_.value.order) : []));
+const openUrl = (url) => window.open(url, '_blank', 'noopener');
+const openWaze = () => openUrl(wazeUrl(route_.value.order[0]));
 watch(listItems, () => { route_.value = null; });
 
 // Carte hors ligne de l'exploration en cours
@@ -143,8 +152,15 @@ const listName = computed(() => favoritesStore.locationsListItems.name || 'No Li
                 {{ route_.order.length }} stops · {{ formatDistance(route_.meters) }} as the crow flies{{ route_.fromHere ? ' from you' : '' }}
             </p>
             <div class="list-route__open">
-                <button @click="openGoogle">Google Maps<small v-if="route_.order.length > GOOGLE_MAX_STOPS">first {{ GOOGLE_MAX_STOPS }}</small></button>
+                <button v-if="legs.length === 1" @click="openUrl(legs[0].url)">Google Maps<small>all stops</small></button>
                 <button @click="openWaze">Waze<small>next stop</small></button>
+            </div>
+            <!-- plus de 9 arrêts : un lien Google Maps par étape, à ouvrir l'un après l'autre -->
+            <div v-if="legs.length > 1" class="list-route__legs">
+                <span class="list-route__legs-label">Google Maps, in {{ legs.length }} parts</span>
+                <button v-for="(leg, i) in legs" :key="i" @click="openUrl(leg.url)">
+                    <span>Part {{ i + 1 }}</span><small>stops {{ leg.from }}–{{ leg.to }}</small>
+                </button>
             </div>
         </div>
 
@@ -171,7 +187,7 @@ const listName = computed(() => favoritesStore.locationsListItems.name || 'No Li
         <p>This list is empty. Open a spot and tap Save to add it here.</p>
         <router-link to="/locations" class="ios-pill ios-pill--tint" @click="mapStore.open = true">Browse the map</router-link>
     </div>
-    <SpotGrid v-else class="favorites-containers" :items="locationsListItems" @open-location="showLocationCardDisplay" />
+    <SpotGrid v-else class="favorites-containers" :items="locationsListItems" :stops="stops" @open-location="showLocationCardDisplay" />
 
     <LocationCardDisplay 
         v-if="selectedLocation" 
@@ -185,7 +201,8 @@ const listName = computed(() => favoritesStore.locationsListItems.name || 'No Li
       <span class="share-chip__title">{{ favoritesStore.locationsListItems.name || 'Shared list' }}<small v-if="locationsListItems.length"> · {{ locationsListItems.length }} spots</small></span>
       <router-link to="/" class="share-chip__login">Log in</router-link>
     </div>
-    <p v-if="sharedMissing && !isLoading" class="share-note">This list is private, or it doesn't exist anymore.</p>
+    <p v-if="offlineGuest" class="share-note">Offline copy of your exploration. Log in again once you're back online.</p>
+    <p v-else-if="sharedMissing && !isLoading" class="share-note">This list is private, or it doesn't exist anymore.</p>
     <!-- Vue liste (carte fermée) : les spots de la liste, fiche simplifiée au tap -->
     <div v-if="!mapStore.open && locationsListItems.length" class="guest-list">
       <SpotGrid class="favorites-containers" :items="locationsListItems" @open-location="showLocationCardDisplay" />

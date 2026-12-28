@@ -5,7 +5,8 @@ import { cardLayout } from '@/utilities/cardLayout';
 
 // Grille des points : quinconce (colonnes indépendantes, cartes hautes et basses en damier) ou grille régulière.
 // Les colonnes sont remplies dans l'ordre (i % n) : ajouter une page ne réordonne pas les cartes déjà là.
-const props = defineProps({ items: { type: Array, default: () => [] } });
+// stops : numéro d'arrêt par id de point, quand un itinéraire est calculé
+const props = defineProps({ items: { type: Array, default: () => [] }, stops: { type: Map, default: null } });
 const emit = defineEmits(['open-location']);
 
 const el = ref(null);
@@ -36,11 +37,11 @@ const columns = computed(() => {
 <template>
   <div ref="el" class="locations-container" :class="cardLayout === 'grid' ? 'is-grid' : 'is-staggered'" :style="{ '--cols': cols }">
     <template v-if="cardLayout === 'grid'">
-      <LocationCard v-for="item in items" :key="item.id" :location="item" @open-location="emit('open-location', $event)" />
+      <LocationCard v-for="item in items" :key="item.id" :location="item" :stop="stops?.get(item.id) || 0" @open-location="emit('open-location', $event)" />
     </template>
     <template v-else>
       <div v-for="(col, c) in columns" :key="c" class="spot-col">
-        <LocationCard v-for="cell in col" :key="cell.item.id" :location="cell.item" :tall="cell.tall" @open-location="emit('open-location', $event)" />
+        <LocationCard v-for="cell in col" :key="cell.item.id" :location="cell.item" :tall="cell.tall" :stop="stops?.get(cell.item.id) || 0" @open-location="emit('open-location', $event)" />
       </div>
     </template>
   </div>

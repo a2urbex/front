@@ -36,6 +36,11 @@
 // pastilles sur la photo : verre sombre, discrètes
 %spot-glass { position: absolute; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff; }
 .spot-card__chip { @extend %spot-glass; top: 8px; left: 8px; height: 24px; padding: 0 6px; border-radius: 12px; font-size: 13px; line-height: 24px; }
+.spot-card__stop {
+  position: absolute; z-index: 1; top: 8px; left: 8px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px;
+  border-radius: 13px; background: $primary; color: var(--on-tint); font: 700 14px/1 $font-body; font-variant-numeric: tabular-nums;
+}
+.spot-card__stop ~ .spot-card__chip { left: auto; right: 40px; }
 .spot-card__fav { @extend %spot-glass; top: 8px; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: $red; font-size: 12px; }
 .spot-card__dist { @extend %spot-glass; left: 8px; bottom: 8px; height: 24px; padding: 0 8px; border-radius: 12px; font: 600 12px/24px $font-body; font-variant-numeric: tabular-nums; }
 

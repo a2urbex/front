@@ -47,7 +47,8 @@ export function request(method, route, body) {
     return fetch(`${import.meta.env.VITE_API_BASE_URL}${route}`, params)
         .then((res) => {
             if (res.status === 401) {
-                auth.logout();
+                // sans session (visiteur), rien à déconnecter : pas de rechargement de la page
+                if (auth.token) auth.logout({ expired: true });
             } else {
                 if (!res.ok) {
                     return res.text().then((text) => {
@@ -78,7 +79,7 @@ export async function downloadFile(route, body, filename) {
         body: JSON.stringify(body),
     });
     if (res.status === 401) {
-        auth.logout();
+        if (auth.token) auth.logout({ expired: true });
         throw Object.assign(new Error('Session expired'), { status: 401 });
     }
     if (!res.ok) throw Object.assign(new Error((await res.text().catch(() => '')) || 'Server error'), { status: res.status });

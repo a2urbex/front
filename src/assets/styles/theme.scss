@@ -593,7 +593,15 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
 // Itinéraire calculé : résumé + ouverture dans une app de navigation
 .list-route { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: $bg-2; }
 .list-route__sum { margin: 0; color: $label; font: 400 15px/20px $font-body; font-variant-numeric: tabular-nums; }
-.list-route__open { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.list-route__open { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+// trajet de plus de 9 arrêts : une rangée de boutons par étape Google Maps
+.list-route__legs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.list-route__legs-label { grid-column: 1 / -1; color: $label-2; font: 400 13px $font-body; }
+.list-route__legs button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 44px; padding: 4px 8px;
+  border: 0; border-radius: 10px; background: $fill; color: $primary; font: 600 15px $font-body; cursor: pointer;
+  small { color: $label-2; font: 400 12px $font-body; font-variant-numeric: tabular-nums; }
+}
 .list-route__open button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 44px; padding: 4px 8px;
   border: 0; border-radius: 10px; background: $fill; color: $primary; font: 600 15px $font-body; cursor: pointer;

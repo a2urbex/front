@@ -23,16 +23,22 @@
   box-sizing: border-box;
 }
 
+// Un seul défilement : celui de .content. La page elle-même ne doit jamais défiler, sinon sur iOS (surtout en PWA)
+// la page et .content se disputent le geste et l'écran reste décalé / bloqué (voir utilities/viewportLock.js).
+html {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
   display: flex;
   place-items: center;
+  height: 100%;
   min-height: 100dvh;
   overflow: hidden;
-
-  @media (max-width: $md) {
-    padding-bottom: 4rem;
-  }
+  overscroll-behavior: none;
 }
 
 #app {
@@ -56,6 +62,8 @@ body {
     max-height: 100dvh;
 
     overflow-y: auto;
+    overscroll-behavior-y: contain; // l'élan s'arrête à .content, il ne passe pas à la page
+    -webkit-overflow-scrolling: touch;
     position: relative;
     box-sizing: border-box;
 

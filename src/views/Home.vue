@@ -211,7 +211,7 @@ const closeAuth = () => {
 const loginData = ref({
   email: '',
   password: '',
-  keepMeLoggedIn: false
+  keepMeLoggedIn: true
 });
 
 const registerData = ref({

@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/auth';
 import { useExplorationStore } from '@/stores/exploration';
 import { usePositionStore } from '@/stores/position';
 import { startProximityAlerts } from '@/utilities/proximity';
+import { startViewportLock } from '@/utilities/viewportLock';
 import { isDemo } from '@/demo/session';
 import { ref, computed, watch, onMounted } from 'vue';
 import { useVersionStore } from '@/stores/version';
@@ -27,6 +28,7 @@ const explorationStore = useExplorationStore();
 
 const positionStore = usePositionStore();
 startProximityAlerts();
+startViewportLock(router);
 if (isDemo()) {
   document.body.classList.add('is-demo');
   const robots = document.createElement('meta');

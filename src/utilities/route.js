@@ -50,14 +50,25 @@ export function optimizeRoute(spots, start = null) {
   return { order: path.map((i) => list[i]), meters };
 }
 
-// Google Maps : destination + 9 étapes au plus (limite des liens). Départ = position actuelle.
-export const GOOGLE_MAX_STOPS = 10;
-export function googleMapsUrl(order) {
-  const stops = order.slice(0, GOOGLE_MAX_STOPS).map((s) => `${Number(s.lat)},${Number(s.lon)}`);
-  const dest = stops.pop();
-  const p = new URLSearchParams({ api: '1', destination: dest, travelmode: 'driving' });
-  if (stops.length) p.set('waypoints', stops.join('|'));
+// Google Maps : un lien accepte peu d'arrêts (9 au plus, moins sur certains mobiles). Le trajet complet est donc
+// découpé en étapes de 9 arrêts qui s'enchaînent : la 1re part de la position actuelle, les suivantes du dernier
+// arrêt de l'étape précédente.
+export const GOOGLE_LEG_STOPS = 9;
+const ll = (s) => `${Number(s.lat)},${Number(s.lon)}`;
+export function googleMapsUrl(stops, origin = null) {
+  const pts = stops.map(ll);
+  const p = new URLSearchParams({ api: '1', destination: pts.pop(), travelmode: 'driving' });
+  if (origin) p.set('origin', ll(origin));
+  if (pts.length) p.set('waypoints', pts.join('|'));
   return `https://www.google.com/maps/dir/?${p}`;
+}
+export function googleLegs(order) {
+  const legs = [];
+  for (let i = 0; i < order.length; i += GOOGLE_LEG_STOPS) {
+    const stops = order.slice(i, i + GOOGLE_LEG_STOPS);
+    legs.push({ from: i + 1, to: i + stops.length, url: googleMapsUrl(stops, i ? order[i - 1] : null) });
+  }
+  return legs;
 }
 
 // Waze ne gère qu'une destination : le prochain arrêt

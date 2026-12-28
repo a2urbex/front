@@ -63,7 +63,8 @@ body {
 
     overflow-y: auto;
     overscroll-behavior-y: contain; // l'élan s'arrête à .content, il ne passe pas à la page
-    -webkit-overflow-scrolling: touch;
+    // jamais de -webkit-overflow-scrolling: touch ici : sur iOS il crée une couche (z-index 0) et la recherche,
+    // fixe dans .content, passe derrière la carte. Le défilement avec élan est déjà le comportement par défaut.
     position: relative;
     box-sizing: border-box;
 

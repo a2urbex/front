@@ -9,6 +9,7 @@ import { useExplorationStore } from '@/stores/exploration';
 import { usePositionStore } from '@/stores/position';
 import { toast } from 'vue3-toastify';
 import { optimizeRoute, googleLegs, wazeUrl } from '@/utilities/route';
+import { openMapApp } from '@/utilities/openApp';
 import { formatDistance } from '@/utilities/field';
 
 
@@ -114,8 +115,7 @@ const planRoute = async () => {
     route_.value = { order, meters, fromHere: !!position.pos };
 };
 const legs = computed(() => (route_.value ? googleLegs(route_.value.order) : []));
-const openUrl = (url) => window.open(url, '_blank', 'noopener');
-const openWaze = () => openUrl(wazeUrl(route_.value.order[0]));
+const openWaze = () => openMapApp(wazeUrl(route_.value.order[0]));
 watch(listItems, () => { route_.value = null; });
 
 // Carte hors ligne de l'exploration en cours
@@ -152,13 +152,13 @@ const listName = computed(() => favoritesStore.locationsListItems.name || 'No Li
                 {{ route_.order.length }} stops · {{ formatDistance(route_.meters) }} as the crow flies{{ route_.fromHere ? ' from you' : '' }}
             </p>
             <div class="list-route__open">
-                <button v-if="legs.length === 1" @click="openUrl(legs[0].url)">Google Maps<small>all stops</small></button>
+                <button v-if="legs.length === 1" @click="openMapApp(legs[0].url)">Google Maps<small>all stops</small></button>
                 <button @click="openWaze">Waze<small>next stop</small></button>
             </div>
             <!-- plus de 9 arrêts : un lien Google Maps par étape, à ouvrir l'un après l'autre -->
             <div v-if="legs.length > 1" class="list-route__legs">
                 <span class="list-route__legs-label">Google Maps, in {{ legs.length }} parts</span>
-                <button v-for="(leg, i) in legs" :key="i" @click="openUrl(leg.url)">
+                <button v-for="(leg, i) in legs" :key="i" @click="openMapApp(leg.url)">
                     <span>Part {{ i + 1 }}</span><small>stops {{ leg.from }}–{{ leg.to }}</small>
                 </button>
             </div>

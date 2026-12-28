@@ -1,4 +1,6 @@
 <script setup>
+import { wazeUrl } from '@/utilities/route';
+import { openMapApp } from '@/utilities/openApp';
 import { isDemo } from '@/demo/session';
 const demo = isDemo();
 import { computed, ref } from 'vue';
@@ -80,9 +82,7 @@ const googleMapsUrl = computed(() => {
     return `https://www.google.com/maps?t=k&q=${props.location.lat},${props.location.lon}`;
 });
 
-const wazeUrl = computed(() => {
-    return `https://waze.com/ul?q=${props.location.lat},${props.location.lon}&navigate=yes&zoom=17`;
-});
+const wazeLink = computed(() => wazeUrl(props.location));
 
 const contributor = computed(() => {
     if (props.location?.userId && props.location?.userUsername) {
@@ -135,10 +135,10 @@ const contributor = computed(() => {
                     </header>
 
                     <div class="ld-actions">
-                        <a class="ld-action ld-action--primary" :href="directionsUrl" target="_blank" rel="noopener">
+                        <a class="ld-action ld-action--primary" :href="directionsUrl" target="_blank" rel="noopener" @click="openMapApp(directionsUrl, $event)">
                             <font-awesome-icon :icon="['fas', 'diamond-turn-right']" /><span>Directions</span>
                         </a>
-                        <a class="ld-action" :href="wazeUrl" target="_blank" rel="noopener">
+                        <a class="ld-action" :href="wazeLink" target="_blank" rel="noopener" @click="openMapApp(wazeLink, $event)">
                             <font-awesome-icon :icon="['fab', 'waze']" /><span>Waze</span>
                         </a>
                         <div v-if="userId" class="ld-action ld-action--slot" @click="tapSlot"><FavoritesModal :fids="location.fids" :id="location.id" /><span>Save</span></div>
@@ -170,7 +170,7 @@ const contributor = computed(() => {
                             <span class="ios-row__label">Coordinates</span>
                             <span class="ios-row__value ld-mono">{{ coords }}</span>
                         </button>
-                        <a class="ios-row" :href="googleMapsUrl" target="_blank" rel="noopener">
+                        <a class="ios-row" :href="googleMapsUrl" target="_blank" rel="noopener" @click="openMapApp(googleMapsUrl, $event)">
                             <span class="ld-row-icon"><font-awesome-icon :icon="['fas', 'earth-europe']" /></span>
                             <span class="ios-row__label">Satellite view</span>
                             <svg class="ios-chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.4 0 0 1.4 5.1 6.5 0 11.6 1.4 13l6.5-6.5Z" /></svg>

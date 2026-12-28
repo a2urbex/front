@@ -52,6 +52,35 @@ const filterLocations = (f = {}, base = null) => {
   );
 };
 
+// Fil d'activité des amis : leurs points ajoutés + des statuts posés récemment, générés une seule fois
+let activity = null;
+const DEMO_RATINGS = ['amazing', 'nice', 'meh', 'empty'];
+const DEMO_REASONS = ['no_access', 'demolished', 'guarded', 'reused', 'not_found'];
+const friendActivity = () => {
+  if (activity) return activity;
+  const byId = Object.fromEntries(db.friends.map((f) => [f.id, f]));
+  const spot = (l) => ({ id: l.id, name: l.name, image: l.image, categoryIcon: l.categoryIcon });
+  const added = db.locations.filter((l) => byId[l.userId]).map((l) => ({ type: 'added', date: l.dateAdd, friend: publicUser(byId[l.userId]), spot: spot(l) }));
+  const now = Date.now();
+  const marked = Array.from({ length: 40 }, (_, i) => {
+    const l = db.locations[Math.floor(Math.random() * db.locations.length)];
+    const valid = Math.random() < 0.65;
+    // plus dense ces derniers jours : Today / Yesterday ont toujours quelque chose
+    const date = new Date(now - (i < 4 ? i * 2.5 * 3600000 + 600000 : Math.pow(Math.random(), 1.7) * 45 * 86400000)).toISOString();
+    return {
+      type: 'status', date, friend: publicUser(db.friends[i % db.friends.length]),
+      spot: {
+        ...spot(l), status: valid ? 'valid' : 'invalid',
+        rating: valid ? DEMO_RATINGS[Math.floor(Math.random() * 4)] : null,
+        invalidReason: valid ? null : DEMO_REASONS[Math.floor(Math.random() * 5)],
+        danger: Math.random() < 0.08,
+      },
+    };
+  });
+  activity = [...added, ...marked].sort((a, z) => Date.parse(z.date) - Date.parse(a.date));
+  return activity;
+};
+
 const favList = () =>
   db.favorites.map((f) => ({ id: f.id, name: f.name, share: f.share, disabled: f.disabled, status: f.status, count: f.ids.size, users: f.users.map(publicUser) }));
 
@@ -162,6 +191,12 @@ const routes = [
 
   // Amis
   ['GET', /^\/friend$/, () => ({ friends: db.friends.map(publicUser), pending: db.pending.map(publicUser), waiting: db.waiting.map(publicUser) })],
+  ['GET', /^\/friend\/activity/, (_m, _b, q) => {
+    const before = q.get('before') ? Date.parse(q.get('before')) : Infinity;
+    const limit = Math.min(Math.max(parseInt(q.get('limit')) || 30, 1), 50);
+    const list = friendActivity().filter((e) => Date.parse(e.date) < before).slice(0, limit);
+    return { list, next: list.length === limit ? list.at(-1).date : null };
+  }],
   ['GET', /^\/friend\/search/, (_m, _b, q) => {
     const s = (q.get('string') || '').toLowerCase();
     return db.people.filter((p) => p.username.toLowerCase().includes(s)).map(publicUser);

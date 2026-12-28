@@ -2,11 +2,8 @@
 import Title from '@/components/Title.vue'
 import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { toast } from 'vue3-toastify'
-import { request } from '@/services/api'
-import { useAuthStore } from '@/stores/auth'
+import { request, streamUrl } from '@/services/api'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL
-const authStore = useAuthStore()
 
 const importers = ref([])
 const schedule = ref([])
@@ -35,10 +32,16 @@ const load = async () => {
   }
 }
 
-const follow = (key, id) => {
+// dernier job suivi par importeur : un ticket arrivé après un autre suivi est ignoré
+const following = {}
+const follow = async (key, id) => {
   streams[key]?.close()
+  delete streams[key]
   ui[key].logs = []
-  const source = new EventSource(`${API_BASE}/admin/importers/jobs/${id}/stream?token=${encodeURIComponent(authStore.token || '')}`)
+  const seq = (following[key] = (following[key] || 0) + 1)
+  const url = await streamUrl(`/admin/importers/jobs/${id}/stream`).catch(() => null)
+  if (!url || seq !== following[key] || unmounted) return
+  const source = new EventSource(url)
   streams[key] = source
   source.addEventListener('log', (e) => {
     ui[key].logs.push(e.data)
@@ -84,7 +87,11 @@ const isRunning = (key) => ui[key]?.job?.state === 'running'
 const fmtTime = (t) => (t ? new Date(t).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
 
 onMounted(load)
-onBeforeUnmount(() => Object.values(streams).forEach((s) => s.close()))
+let unmounted = false
+onBeforeUnmount(() => {
+  unmounted = true
+  Object.values(streams).forEach((s) => s.close())
+})
 </script>
 
 <template>

@@ -80,6 +80,9 @@ export const useAuthStore = defineStore('auth', {
             localStorage.removeItem('authToken');
             // réponses de l'API gardées hors-ligne (listes, fiches avec statuts perso) : effacées avec la session
             await window.caches?.delete('a2-lists').catch(() => {});
+            localStorage.removeItem('a2-exploration');
+            localStorage.removeItem('a2-offline-map');
+            await window.caches?.delete('a2-offline-tiles').catch(() => {});
             window.location.replace('/');
         },
 

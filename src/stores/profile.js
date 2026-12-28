@@ -22,6 +22,12 @@ export const useProfileStore = defineStore('profile', {
                 this.loading = false;
             }
         },
+        // Fil d'activité des amis, paginé par date (before = date ISO du dernier élément reçu)
+        async getFriendActivity(before = null, limit = 30) {
+            const q = new URLSearchParams({ limit: String(limit) });
+            if (before) q.set('before', before);
+            return request('GET', `${import.meta.env.VITE_FRIENDS_ENDPOINT}/activity?${q}`);
+        },
         async removeFriend(id) {
             this.loading = true;
             try {

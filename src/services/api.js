@@ -62,3 +62,32 @@ export function request(method, route, body) {
             throw e;
         });
 }
+
+// URL d'un flux SSE : EventSource ne peut pas envoyer d'en-tête, on demande un ticket à usage unique (60 s)
+export async function streamUrl(route) {
+    const { ticket } = await request('POST', '/admin/stream-ticket');
+    return `${import.meta.env.VITE_API_BASE_URL}${route}?ticket=${encodeURIComponent(ticket)}`;
+}
+
+// Téléchargement authentifié (en-tête Authorization, jamais de jeton dans l'URL) : la réponse devient un fichier local
+export async function downloadFile(route, body, filename) {
+    const auth = useAuthStore();
+    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}${route}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}) },
+        body: JSON.stringify(body),
+    });
+    if (res.status === 401) {
+        auth.logout();
+        throw Object.assign(new Error('Session expired'), { status: 401 });
+    }
+    if (!res.ok) throw Object.assign(new Error((await res.text().catch(() => '')) || 'Server error'), { status: res.status });
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+}

@@ -15,6 +15,7 @@ import FieldStatus from './FieldStatus.vue';
 import LocationNotes from './LocationNotes.vue';
 import ImageSlider from './ImageSlider.vue';
 import { usePositionStore } from '@/stores/position';
+import { useExplorationStore } from '@/stores/exploration';
 const props = defineProps({
     location: Object
 });
@@ -24,8 +25,10 @@ const avatarBroken = ref(false);
 const position = usePositionStore();
 // Statut terrain : l'objet vient de la liste du store, on le met à jour en place
 const emit = defineEmits(['close', 'deleted', 'status-updated']);
+const exploration = useExplorationStore();
 const onStatusUpdated = (updated) => {
     Object.assign(props.location, updated);
+    exploration.patchSpot(props.location.id, { status: props.location.status });
     emit('status-updated', { ...props.location });
 };
 // Point masqué (« Bullshit ») : on le retire des listes affichées et on ferme la fiche

@@ -104,19 +104,6 @@ input[type='checkbox'], input[type='radio'] { accent-color: $primary; }
     b { color: $label !important; font-family: $font-body !important; font-weight: 600 !important; }
   }
   .copyright { font: 400 12px $font-body !important; letter-spacing: 0 !important; text-transform: none !important; color: $label-3 !important; }
-  // formulaire de connexion : feuille sombre arrondie
-  .auth-container {
-    padding: 14px 20px 24px !important; border: 0 !important; border-radius: 16px !important; background: $bg-2 !important;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6) !important;
-  }
-  // croix : bouton rond dans sa propre ligne, au-dessus des onglets (ne chevauche plus « Sign up »)
-  .auth-container .close-btn {
-    position: static !important; display: grid; place-items: center; width: 30px; height: 30px; margin: 0 -6px 12px auto; padding: 0 !important;
-    border-radius: 50% !important; background: $fill !important; color: $label-2 !important;
-    svg { width: 16px; height: 16px; }
-  }
-  .auth-tabs { margin-bottom: 20px !important; }
-  .st-btn { height: 50px; font-size: 17px !important; border-radius: 12px !important; }
 }
 
 // Chargement d'entrée : nom + indicateur, sans effet machine à écrire

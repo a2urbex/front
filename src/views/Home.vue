@@ -61,154 +61,84 @@
         <li><span>04</span><p>Invite only. Nothing here is public.</p></li>
       </ol>
 
-      <transition name="fade">
-        <div class="auth-overlay" v-if="showAuth && !isLoggedIn">
-          <div class="auth-container">
-          <button class="close-btn" @click="closeAuth" title="Close">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-
-          <div class="auth-tabs">
-            <button 
-              :class="['auth-tab', { active: activeTab === 'login' }]"
-              @click="activeTab = 'login'"
-            >
-              Sign In
+      <transition name="auth">
+        <div class="auth-overlay" v-if="showAuth && !isLoggedIn" @click.self="closeAuth" @keydown.esc="closeAuth">
+          <section class="auth-sheet" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+            <span class="auth-sheet__grabber" aria-hidden="true"></span>
+            <button type="button" class="auth-sheet__close" @click="closeAuth" aria-label="Close">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
             </button>
-            <button
-              :class="['auth-tab', { active: activeTab === 'register' }]"
-              @click="activeTab = 'register'"
-            >
-              Sign up
-            </button>
-          </div>
 
-          <transition name="fade" mode="out-in">
-            <div v-if="activeTab === 'login'" key="login" class="auth-form">
-              <form @submit.prevent="handleLogin">
-                <div class="st-form-group">
-                  <input 
-                    autocomplete="username"
-                    type="email" 
-                    id="login-email"
-                    v-model="loginData.email" 
-                    required 
-                    placeholder=" "
-                  />
-                  <label for="login-email">Email</label>
-                  <div class="input-line"></div>
-                </div>
+            <header class="auth-sheet__head">
+              <img class="auth-sheet__icon" src="/logox192.png" alt="" width="56" height="56" />
+              <h2 id="auth-title">{{ authTitle }}</h2>
+              <p>{{ authSubtitle }}</p>
+            </header>
 
-                <div class="st-form-group">
-                  <input 
-                    autocomplete="current-password"
-                    type="password"
-                    id="login-password" 
-                    v-model="loginData.password" 
-                    required 
-                    placeholder=" "
-                  />
-                  <label for="login-password">Password</label>
-                  <div class="input-line"></div>
-                </div>
-
-                <div class="st-checkbox-group">
-                  <input type="checkbox" id="keep" v-model="loginData.keepMeLoggedIn" />
-                  <label for="keep">Keep me logged in</label>
-                </div>
-
-                <button type="submit" class="st-btn">
-                  <span>Enter</span>
-                  <div class="btn-glow"></div>
-                </button>
-
-                <a href="#" class="forgot-link" @click.prevent="activeTab = 'forgot'">
-                  Forgot password?
-                </a>
-              </form>
+            <div v-if="activeTab !== 'forgot'" class="auth-seg" role="tablist">
+              <button type="button" role="tab" :aria-selected="activeTab === 'login'" :class="{ on: activeTab === 'login' }" @click="activeTab = 'login'">Sign in</button>
+              <button type="button" role="tab" :aria-selected="activeTab === 'register'" :class="{ on: activeTab === 'register' }" @click="activeTab = 'register'">Sign up</button>
             </div>
 
-            <div v-else-if="activeTab === 'register'" key="register" class="auth-form">
-              <p class="auth-notice">
-                After signing up, you'll be able to see your own locations and those shared by your friends.
-                Once an administrator approves your access request, you'll unlock the full A2urbex catalogue. Manual approval. Only for trusted people.
-              </p>
-              <form @submit.prevent="handleRegister">
-                <div class="st-form-group">
-                  <input 
-                    type="text"
-                    id="register-username" 
-                    v-model="registerData.username" 
-                    required 
-                    placeholder=" "
-                  />
-                  <label for="register-username">Username</label>
-                  <div class="input-line"></div>
+            <transition name="auth-swap" mode="out-in">
+              <form v-if="activeTab === 'login'" key="login" class="auth-form" @submit.prevent="submit(handleLogin)">
+                <div class="auth-fields">
+                  <input id="login-email" v-model="loginData.email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" required placeholder="Email" aria-label="Email" />
+                  <div class="auth-fields__pw">
+                    <input id="login-password" v-model="loginData.password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" required placeholder="Password" aria-label="Password" />
+                    <button type="button" class="auth-eye" @click="showPassword = !showPassword" :aria-label="showPassword ? 'Hide password' : 'Show password'" :aria-pressed="showPassword">
+                      <svg v-if="!showPassword" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+                      <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" /></svg>
+                    </button>
+                  </div>
                 </div>
 
-                <div class="st-form-group">
-                  <input 
-                    autocomplete="username"
-                    type="email"
-                    id="register-email" 
-                    v-model="registerData.email" 
-                    required 
-                    placeholder=" "
-                  />
-                  <label for="register-email">Email</label>
-                  <div class="input-line"></div>
-                </div>
+                <label class="auth-keep">
+                  <span>Stay signed in</span>
+                  <input id="keep" v-model="loginData.keepMeLoggedIn" type="checkbox" role="switch" />
+                  <i aria-hidden="true"></i>
+                </label>
 
-                <div class="st-form-group">
-                  <input 
-                    autocomplete="current-password"
-                    type="password"
-                    id="register-password" 
-                    v-model="registerData.password" 
-                    required 
-                    placeholder=" "
-                  />
-                  <label for="register-password">Password</label>
-                  <div class="input-line"></div>
-                </div>
+                <button type="submit" class="auth-submit" :disabled="pending">
+                  <span v-if="pending" class="auth-spinner" aria-hidden="true"></span>
+                  <span>{{ pending ? 'Signing in' : 'Sign in' }}</span>
+                </button>
+                <button type="button" class="auth-link" @click="activeTab = 'forgot'">Forgot password?</button>
+              </form>
 
-                <button type="submit" class="st-btn">
-                  <span>Send request</span>
-                  <div class="btn-glow"></div>
+              <form v-else-if="activeTab === 'register'" key="register" class="auth-form" @submit.prevent="submit(handleRegister)">
+                <div class="auth-fields">
+                  <input id="register-username" v-model="registerData.username" type="text" autocomplete="nickname" autocapitalize="off" spellcheck="false" required placeholder="Username" aria-label="Username" />
+                  <input id="register-email" v-model="registerData.email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required placeholder="Email" aria-label="Email" />
+                  <div class="auth-fields__pw">
+                    <input id="register-password" v-model="registerData.password" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" required placeholder="Password" aria-label="Password" />
+                    <button type="button" class="auth-eye" @click="showPassword = !showPassword" :aria-label="showPassword ? 'Hide password' : 'Show password'" :aria-pressed="showPassword">
+                      <svg v-if="!showPassword" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+                      <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" /></svg>
+                    </button>
+                  </div>
+                </div>
+                <p class="auth-note">You see your own spots and your friends' right away. The full map opens once an admin approves you.</p>
+
+                <button type="submit" class="auth-submit" :disabled="pending">
+                  <span v-if="pending" class="auth-spinner" aria-hidden="true"></span>
+                  <span>{{ pending ? 'Sending' : 'Request access' }}</span>
                 </button>
               </form>
-            </div>
 
-            <div v-else key="forgot" class="auth-form">
-              <form @submit.prevent="handleForgotPassword">
-                <div class="st-form-group">
-                  <input 
-                    autocomplete="email"
-                    type="email" 
-                    id="forgot-email"
-                    v-model="forgotEmail" 
-                    required 
-                    placeholder=" "
-                  />
-                  <label for="forgot-email">Email</label>
-                  <div class="input-line"></div>
+              <form v-else key="forgot" class="auth-form" @submit.prevent="submit(handleForgotPassword)">
+                <div class="auth-fields">
+                  <input id="forgot-email" v-model="forgotEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required placeholder="Email" aria-label="Email" />
                 </div>
 
-                <button type="submit" class="st-btn">
-                  <span>Reset Password</span>
-                  <div class="btn-glow"></div>
+                <button type="submit" class="auth-submit" :disabled="pending">
+                  <span v-if="pending" class="auth-spinner" aria-hidden="true"></span>
+                  <span>{{ pending ? 'Sending' : 'Send reset link' }}</span>
                 </button>
-
-                <a href="#" class="forgot-link" @click.prevent="activeTab = 'login'">
-                  Back to Sign In
-                </a>
+                <button type="button" class="auth-link" @click="activeTab = 'login'">Back to sign in</button>
               </form>
-            </div>
-          </transition>
-          </div>
+            </transition>
+          </section>
         </div>
       </transition>
 
@@ -344,6 +274,26 @@ const handleRegister = async () => {
 };
 
 const forgotEmail = ref('');
+
+// Formulaire de connexion : titre selon l'onglet, mot de passe visible à la demande, bouton occupé pendant l'envoi
+const AUTH_COPY = {
+  login: ['a2urbex', 'The map of places left behind'],
+  register: ['a2urbex', 'Access is approved by hand'],
+  forgot: ['Reset password', "We'll email you a link to choose a new one"],
+};
+const authTitle = computed(() => (AUTH_COPY[activeTab.value] || AUTH_COPY.login)[0]);
+const authSubtitle = computed(() => (AUTH_COPY[activeTab.value] || AUTH_COPY.login)[1]);
+const showPassword = ref(false);
+const pending = ref(false);
+const submit = async (fn) => {
+  if (pending.value) return;
+  pending.value = true;
+  try {
+    await fn();
+  } finally {
+    pending.value = false;
+  }
+};
 
 const handleForgotPassword = async () => {
   try {

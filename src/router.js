@@ -38,6 +38,8 @@ import AdminSourcesView from '@/views/AdminSources.vue'
 import AdminPinterestView from '@/views/AdminPinterest.vue'
 import AdminNotifyView from '@/views/AdminNotify.vue'
 import AdminImportersView from '@/views/AdminImporters.vue'
+import AdminBackupsView from '@/views/AdminBackups.vue'
+import AdminActivityView from '@/views/AdminActivity.vue'
 import MeView from '@/views/Me.vue'
 import MeAppearanceView from '@/views/MeAppearance.vue'
 import MeNotificationsView from '@/views/MeNotifications.vue'
@@ -111,6 +113,8 @@ const router = createRouter({
     { path: '/admin/pinterest', component: AdminPinterestView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/admin/notify', component: AdminNotifyView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/admin/importers', component: AdminImportersView, meta: { requiresAuth: true, requiresAdmin: true } },
+    { path: '/admin/backups', component: AdminBackupsView, meta: { requiresAuth: true, requiresAdmin: true } },
+    { path: '/admin/activity', component: AdminActivityView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/me', component: MeView, meta: { requiresAuth: true } },
     { path: '/me/notifications', component: MeNotificationsView, meta: { requiresAuth: true } },
     { path: '/me/appearance', component: MeAppearanceView, meta: { requiresAuth: true } },
@@ -163,7 +167,12 @@ router.beforeEach(async (to, from, next) => {
   // Démo : aucune page de formulaire de compte (avatar, bannière, mot de passe)
   if (to.path === '/edit-profile') {
     const { isDemo } = await import('@/demo/session')
-    if (isDemo()) return next({ path: '/locations' })
+    if (isDemo()) {
+      const { toast } = await import('vue3-toastify')
+      toast.info('Profile editing is off in the demo. Create an account to set your own.', { position: toast.POSITION.TOP_CENTER, autoClose: 3000, theme: 'dark' })
+      // on reste sur la page d'où vient le tap (Me), sinon la carte
+      return from.matched.length ? next(false) : next({ path: '/locations' })
+    }
   }
 
   // Connecté : jamais l'accueil (login + animation). Un token expiré est déconnecté au 1er 401 de l'API.

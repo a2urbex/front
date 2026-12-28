@@ -3,12 +3,8 @@ import { ref, computed, onMounted, onUnmounted, shallowRef, watch, nextTick } fr
 import { toast } from 'vue3-toastify'
 
 import Title from '@/components/Title.vue'
-import { useAuthStore } from '@/stores/auth'
-import { request } from '@/services/api'
+import { request, streamUrl } from '@/services/api'
 
-const authStore = useAuthStore()
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL
 const ADMIN_ENDPOINT = '/admin/pinterest'
 const ADMIN_SOURCES = '/admin/sources'
 
@@ -125,7 +121,11 @@ function fmtDuration(start, end) {
   return `${m}m ${s % 60}s`
 }
 
+// incrémenté à chaque fermeture : un ticket arrivé après coup n'ouvre pas de flux
+let streamSeq = 0
+
 function closeStream() {
+  streamSeq++
   es.value?.close()
   es.value = null
   if (reconnectTimer) {
@@ -134,11 +134,21 @@ function closeStream() {
   }
 }
 
-function connect(id) {
+async function connect(id) {
   closeStream()
+  const seq = streamSeq
   // Replayed buffer arrives on (re)connect — reset to avoid duplicates.
   logLines.value = []
-  const url = `${API_BASE}${ADMIN_ENDPOINT}/${id}/stream?token=${encodeURIComponent(authStore.token || '')}`
+  let url
+  try {
+    url = await streamUrl(`${ADMIN_ENDPOINT}/${id}/stream`)
+  } catch (e) {
+    if (seq !== streamSeq) return
+    reconnectAttempts++
+    reconnectTimer = setTimeout(() => connect(id), Math.min(1000 * 2 ** reconnectAttempts, 10000))
+    return
+  }
+  if (seq !== streamSeq) return
   const source = new EventSource(url)
   es.value = source
 

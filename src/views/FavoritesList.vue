@@ -78,11 +78,13 @@ onMounted(async () => {
             <p class="ios-footer" v-if="!isOutings">Open a list and tap Start exploration to head out with it.</p>
         </section>
 
-        <p v-if="!isLoading && !running.length && !others.length" class="lists-empty">
-            <template v-if="query">No list matches "{{ query }}".</template>
-            <template v-else-if="isOutings">No outing yet. Open a list and tap Start exploration.</template>
-            <template v-else>No list yet. Save a spot with the heart to create your first list.</template>
-        </p>
+        <div v-if="!isLoading && !running.length && !others.length" class="empty-state">
+            <font-awesome-icon v-if="!query" :icon="['fas', isOutings ? 'compass' : 'heart']" class="empty-state__icon" />
+            <p v-if="query">No list matches "{{ query }}".</p>
+            <p v-else-if="isOutings">No outing yet. Open a list and tap Start exploration to head out with it.</p>
+            <p v-else>No list yet. Open a spot and tap Save to start your first list.</p>
+            <router-link v-if="!query" :to="isOutings ? '/favorites' : '/locations'" class="ios-pill ios-pill--tint">{{ isOutings ? 'See my lists' : 'Browse spots' }}</router-link>
+        </div>
     </div>
 
     <Teleport to="body">

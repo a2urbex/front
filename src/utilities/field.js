@@ -34,4 +34,5 @@ export const distanceM = (a, b) => {
   return 2 * R * Math.asin(Math.sqrt(h))
 }
 
-export const formatDistance = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`)
+export const formatDistance = (m) =>
+  m < 1000 ? `${Math.round(m)} m` : m < 100000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 1000).toLocaleString('en')} km`

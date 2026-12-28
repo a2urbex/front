@@ -25,9 +25,10 @@
   &:focus-visible { outline: 2px solid var(--tint); outline-offset: 4px; border-radius: 12px; }
 }
 .spot-card__media {
-  position: relative; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: $bg-2;
+  position: relative; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: #18181a;
   transition: transform 0.15s ease;
-  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.2s ease; }
+  // photos un peu assombries : elles ne doivent pas éclairer plus que le reste de l'interface
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.2s ease; filter: brightness(0.82); }
   .skeleton { position: absolute; inset: 0; }
 }
 .spot-card__empty { position: absolute; inset: 0; display: grid; place-items: center; color: $label-3; font-size: 22px; }

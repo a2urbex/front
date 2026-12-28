@@ -8,7 +8,13 @@ const usersStore = useUsersStore();
 const pending = computed(() => usersStore.users.filter((u) => Number(u.pending) === 1).length);
 
 const SECTIONS = [
-    { title: 'People', items: [{ to: '/admin/users', label: 'Access & users', icon: 'users', badge: true }] },
+    {
+        title: 'People',
+        items: [
+            { to: '/admin/users', label: 'Access & users', icon: 'users', badge: true },
+            { to: '/admin/activity', label: 'Activity', icon: 'list-ul' },
+        ],
+    },
     {
         title: 'Spots',
         items: [
@@ -20,6 +26,7 @@ const SECTIONS = [
         ],
     },
     { title: 'Communication', items: [{ to: '/admin/notify', label: 'Send a notification', icon: 'bell' }] },
+    { title: 'Data', items: [{ to: '/admin/backups', label: 'Backups', icon: 'cloud-arrow-down' }] },
 ];
 
 onMounted(() => usersStore.getAll().catch(() => {}));

@@ -8,6 +8,8 @@ import { useMapStore } from '@/stores/map';
 import { useExplorationStore } from '@/stores/exploration';
 import { usePositionStore } from '@/stores/position';
 import { toast } from 'vue3-toastify';
+import { optimizeRoute, googleMapsUrl, wazeUrl, GOOGLE_MAX_STOPS } from '@/utilities/route';
+import { formatDistance } from '@/utilities/field';
 
 
 import SpotGrid from '@/components/SpotGrid.vue';
@@ -21,7 +23,14 @@ const favoritesStore = useFavoritesStore();
 const mapStore = useMapStore();
 const authStore = useAuthStore();
 
-const locationsListItems = computed(() => favoritesStore.locationsListItems.list || []);
+const listItems = computed(() => favoritesStore.locationsListItems.list || []);
+// Itinéraire calculé : la liste s'affiche dans l'ordre de passage
+const route_ = ref(null);
+const locationsListItems = computed(() => {
+    if (!route_.value) return listItems.value;
+    const rank = new Map(route_.value.order.map((s, i) => [s.id, i]));
+    return [...listItems.value].sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
+});
 const selectedLocation = ref(null);
 const isLoading = computed(() => favoritesStore.loading);
 
@@ -84,6 +93,25 @@ const toggleExploration = async () => {
     }
 };
 
+// Itinéraire : spots pas encore visités (tous s'ils le sont tous), depuis la position si on l'a
+const routing = ref(false);
+const routable = computed(() => listItems.value.filter((s) => Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lon))));
+const planRoute = async () => {
+    if (route_.value) { route_.value = null; return; }
+    routing.value = true;
+    if (!position.pos) await position.request();
+    routing.value = false;
+    const todo = routable.value.filter((s) => !s.status);
+    const { order, meters } = optimizeRoute(todo.length ? todo : routable.value, position.pos);
+    route_.value = { order, meters, fromHere: !!position.pos };
+};
+const openGoogle = () => window.open(googleMapsUrl(route_.value.order), '_blank', 'noopener');
+const openWaze = () => window.open(wazeUrl(route_.value.order[0]), '_blank', 'noopener');
+watch(listItems, () => { route_.value = null; });
+
+// Carte hors ligne de l'exploration en cours
+const offPct = computed(() => (exploration.offline.total ? Math.round((exploration.offline.done / exploration.offline.total) * 100) : 0));
+
 const listName = computed(() => favoritesStore.locationsListItems.name || 'No List Name');
 </script>
 
@@ -93,23 +121,57 @@ const listName = computed(() => favoritesStore.locationsListItems.name || 'No Li
     <MapHeader class="small-header" />
 
     <!-- En-tête de liste : résumé + bouton d'exploration -->
-    <div class="list-head" v-if="!isLoading">
+    <div class="list-head" v-if="!isLoading && locationsListItems.length">
         <p class="list-head__meta">
             {{ locationsListItems.length }} spot{{ locationsListItems.length === 1 ? '' : 's' }}
             <span v-if="STATUS[isExploring ? 'in_progress' : listStatus]" class="list-badge" :class="isExploring ? 'is-live' : 'is-done'">{{ STATUS[isExploring ? 'in_progress' : listStatus] }}</span>
         </p>
-        <button class="list-head__go" :class="{ on: isExploring }" :disabled="otherRunning" @click="toggleExploration">
-            <font-awesome-icon :icon="['fas', isExploring ? 'xmark' : 'compass']" />
-            {{ isExploring ? 'End exploration' : starting ? 'Locating…' : 'Start exploration' }}
-        </button>
+        <div class="list-head__actions">
+            <button class="list-head__go" :class="{ on: isExploring }" :disabled="otherRunning" @click="toggleExploration">
+                <font-awesome-icon :icon="['fas', isExploring ? 'xmark' : 'compass']" />
+                {{ isExploring ? 'End exploration' : starting ? 'Locating…' : 'Start exploration' }}
+            </button>
+            <button v-if="routable.length > 1" class="list-head__go list-head__go--2" :class="{ active: route_ }" @click="planRoute">
+                <font-awesome-icon :icon="['fas', route_ ? 'xmark' : 'diamond-turn-right']" />
+                {{ route_ ? 'Clear route' : routing ? 'Locating…' : 'Route' }}
+            </button>
+        </div>
         <p v-if="otherRunning" class="list-head__note">"{{ exploration.active.name }}" is being explored. End it first.</p>
+
+        <div v-if="route_" class="list-route">
+            <p class="list-route__sum">
+                {{ route_.order.length }} stops · {{ formatDistance(route_.meters) }} as the crow flies{{ route_.fromHere ? ' from you' : '' }}
+            </p>
+            <div class="list-route__open">
+                <button @click="openGoogle">Google Maps<small v-if="route_.order.length > GOOGLE_MAX_STOPS">first {{ GOOGLE_MAX_STOPS }}</small></button>
+                <button @click="openWaze">Waze<small>next stop</small></button>
+            </div>
+        </div>
+
+        <div v-if="isExploring" class="list-offline" :class="`is-${exploration.offline.state}`">
+            <font-awesome-icon :icon="['fas', exploration.offline.state === 'ready' ? 'check' : 'cloud-arrow-down']" class="list-offline__icon" />
+            <span class="list-offline__text">
+                <template v-if="exploration.offline.state === 'ready'">Map saved for offline use</template>
+                <template v-else-if="exploration.offline.state === 'saving'">Saving map… {{ offPct }}%</template>
+                <template v-else-if="exploration.offline.state === 'error'">{{ exploration.offline.error }}</template>
+                <template v-else>Save the map of this area for when there's no signal<small> ≈ {{ exploration.offlinePlan.mb }} MB</small></template>
+            </span>
+            <button v-if="exploration.offline.state === 'saving'" @click="exploration.cancelOffline()">Stop</button>
+            <button v-else-if="exploration.offline.state !== 'ready'" @click="exploration.saveOffline()">{{ exploration.offline.state === 'error' ? 'Retry' : 'Save' }}</button>
+            <span v-if="exploration.offline.state === 'saving'" class="list-offline__bar" :style="{ width: offPct + '%' }"></span>
+        </div>
     </div>
 
     <transition name="fade" mode="out-in">
         <PreLoader msg="List" v-if="isLoading" key="preloader" /> 
     </transition>
 
-    <SpotGrid class="favorites-containers" :items="locationsListItems" @open-location="showLocationCardDisplay" />
+    <div v-if="!isLoading && !locationsListItems.length" class="empty-state">
+        <font-awesome-icon :icon="['fas', 'heart']" class="empty-state__icon" />
+        <p>This list is empty. Open a spot and tap Save to add it here.</p>
+        <router-link to="/locations" class="ios-pill ios-pill--tint" @click="mapStore.open = true">Browse the map</router-link>
+    </div>
+    <SpotGrid v-else class="favorites-containers" :items="locationsListItems" @open-location="showLocationCardDisplay" />
 
     <LocationCardDisplay 
         v-if="selectedLocation" 

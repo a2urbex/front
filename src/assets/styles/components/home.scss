@@ -374,186 +374,6 @@
   }
 }
 
-.auth-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom));
-  pointer-events: none;
-
-  .auth-container {
-    pointer-events: auto;
-  }
-}
-
-.auth-container {
-  position: relative;
-  background: #101113;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-top: 3px solid $primary;
-  border-radius: 0;
-  padding: 2rem;
-  width: 100%;
-  max-width: 400px;
-  max-height: min(88dvh, 660px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
-  animation: slideUpAnim 0.45s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
-
-  &::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.16);
-    border-radius: 3px;
-  }
-
-  .st-btn {
-    background: var(--tint);
-    text-transform: none;
-    letter-spacing: 0.01em;
-    font-weight: 600;
-    font-size: 0.9rem;
-    border-radius: 9px;
-    box-shadow: none;
-
-    &:hover {
-      background: var(--tint);
-      box-shadow: none;
-      transform: none;
-    }
-
-    .btn-glow {
-      display: none;
-    }
-  }
-
-  .st-form-group .input-line {
-    background: var(--tint);
-  }
-
-  .st-form-group input:focus {
-    border-bottom-color: var(--tint);
-
-    ~label {
-      color: var(--tint);
-    }
-  }
-
-  .st-form-group input:not(:placeholder-shown) ~ label {
-    color: var(--tint);
-  }
-}
-
-.close-btn {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  background: transparent;
-  border: none;
-  color: #888;
-  cursor: pointer;
-  padding: 0.5rem;
-  border-radius: 50%;
-  transition: all 0.3s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 10;
-
-  &:hover {
-    color: var(--tint);
-    background: color-mix(in srgb, var(--tint) 10%, transparent);
-    transform: rotate(90deg);
-  }
-}
-
-.auth-tabs {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 2rem;
-  border-bottom: 2px solid color-mix(in srgb, var(--tint) 20%, transparent);
-}
-
-.auth-tab {
-  flex: 1;
-  padding: 0.75rem;
-  background: transparent;
-  border: none;
-  color: #888;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  position: relative;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-
-  &::after {
-    content: '';
-    position: absolute;
-    bottom: -2px;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: var(--tint);
-    transform: scaleX(0);
-    transition: transform 0.3s ease;
-  }
-
-  &:hover {
-    color: #aaa;
-  }
-
-  &.active {
-    color: #d5b28d;
-
-    &::after {
-      transform: scaleX(1);
-    }
-  }
-}
-
-.auth-container .auth-form {
-  animation: fadeIn 0.3s ease-out;
-  display: block;
-}
-
-.auth-notice {
-  margin: 0 0 1.25rem;
-  padding: 0.75rem 1rem;
-  background: color-mix(in srgb, var(--tint) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tint) 20%, transparent);
-  border-radius: 0.5rem;
-  color: #bbb;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  text-align: left;
-}
-
-.forgot-link {
-  display: block;
-  text-align: center;
-  margin-top: 1rem;
-  color: #888;
-  font-size: 0.85rem;
-  text-decoration: none;
-  transition: color 0.3s ease;
-
-  &:hover {
-    color: var(--tint);
-  }
-}
-
 .footer-link {
   margin-top: 2rem;
 }
@@ -707,10 +527,6 @@
     margin-top: 1.4rem;
     gap: 1rem;
   }
-
-  .auth-container {
-    padding: 1.5rem;
-  }
 }
 
 // --- Refonte : titre condensé, CTA franc, points clés asymétriques, vignette ---
@@ -810,4 +626,261 @@
   .hero { max-width: 100%; }
   .hero__meta { white-space: normal; }
   .hero__actions { gap: 1rem 1.2rem; }
+}
+
+// --- Connexion / inscription : feuille iOS posée sur la scène 3D (carte centrée sur ordinateur, feuille du bas sur mobile) ---
+$authEase: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.36);
+}
+
+.auth-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 32px 24px 24px;
+  border-radius: 20px;
+  background: rgba(28, 28, 30, 0.88);
+  -webkit-backdrop-filter: blur(40px) saturate(1.4);
+  backdrop-filter: blur(40px) saturate(1.4);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 24px 64px rgba(0, 0, 0, 0.5);
+  color: $label;
+  font-family: $font-body;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+.auth-sheet__grabber { display: none; }
+
+.auth-sheet__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: $fill;
+  color: $label-2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  &:hover { background: rgba(118, 118, 128, 0.36); color: $label; }
+}
+
+.auth-sheet__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 24px;
+  text-align: center;
+  h2 { margin: 16px 0 4px; font: 700 28px/34px $font-display; letter-spacing: -0.02em; color: $label; }
+  p { margin: 0; font: 400 15px/20px $font-body; color: $label-2; }
+}
+
+// icône d'app : coins arrondis façon écran d'accueil, liseré clair
+.auth-sheet__icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 13px;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+.auth-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px;
+  margin-bottom: 16px;
+  border-radius: 9px;
+  background: $fill;
+  button {
+    height: 28px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: $label;
+    font: 500 13px $font-body;
+    cursor: pointer;
+    transition: background-color 0.2s $authEase;
+    &.on { background: #636366; font-weight: 600; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
+  }
+}
+
+.auth-sheet .auth-form { display: flex; flex-direction: column; margin: 0 !important; padding: 0 !important; }
+
+// champs groupés dans un seul bloc, séparés par un filet (comme Réglages)
+.auth-fields {
+  overflow: hidden;
+  border-radius: 12px;
+  background: $bg-3;
+  // filet entre deux champs, décalé à gauche comme une liste iOS
+  > * + div { position: relative; }
+  // un <input> n'a pas de ::before : le filet est dessiné en image de fond
+  .auth-sheet.auth-sheet & > * + input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) {
+    background: linear-gradient($separator, $separator) 16px 0 / calc(100% - 16px) 0.5px no-repeat !important;
+  }
+  > * + div::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 0.5px; background: $separator; z-index: 1; }
+  .auth-fields__pw { position: relative; display: flex; }
+  // sélecteur aussi précis que la règle globale des champs (theme.scss) pour la remplacer
+  .auth-sheet & input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) {
+    display: block;
+    width: 100%;
+    height: 48px;
+    min-height: 0;
+    padding: 0 16px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: $label !important;
+    font: 400 17px/22px $font-body !important;
+    outline: none;
+    &:focus-visible { outline: none; }
+    &:-webkit-autofill { -webkit-box-shadow: 0 0 0 48px $bg-3 inset !important; -webkit-text-fill-color: $label; caret-color: $label; }
+  }
+  .auth-sheet & .auth-fields__pw input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) { padding-right: 48px !important; }
+  &:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tint) 55%, transparent); }
+}
+
+.auth-eye {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $label-3;
+  cursor: pointer;
+  transition: color 0.15s ease;
+  &:hover, &[aria-pressed='true'] { color: $label-2; }
+}
+
+// interrupteur iOS à la place de la case à cocher (« auth-switch » est déjà pris par la page /auth)
+.auth-keep {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 0 4px;
+  cursor: pointer;
+  span { font: 400 15px $font-body; color: $label-2; }
+  input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  i {
+    position: relative;
+    flex: none;
+    width: 51px;
+    height: 31px;
+    border-radius: 16px;
+    background: rgba(120, 120, 128, 0.32);
+    transition: background-color 0.2s $authEase;
+    &::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 27px;
+      height: 27px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 3px 1px rgba(0, 0, 0, 0.06);
+      transition: transform 0.2s $authEase;
+    }
+  }
+  input:checked + i { background: $green; }
+  input:checked + i::after { transform: translateX(20px); }
+  input:focus-visible + i { outline: 2px solid color-mix(in srgb, var(--tint) 70%, transparent); outline-offset: 2px; }
+}
+
+.auth-note { margin: 8px 4px 0; font: 400 13px/18px $font-body; color: $label-2; }
+
+// seul élément teinté : l'action principale
+.auth-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 50px;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 12px;
+  background: $primary;
+  color: var(--on-tint);
+  font: 600 17px $font-body;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+  &:active { transform: scale(0.98); }
+  &:disabled { opacity: 0.6; cursor: default; transform: none; }
+}
+
+.auth-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: auth-spin 0.7s linear infinite;
+}
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+
+.auth-link {
+  align-self: center;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: $primary;
+  font: 400 15px $font-body;
+  cursor: pointer;
+  &:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+
+// entrée / sortie : un léger zoom sur ordinateur, glissement depuis le bas sur mobile
+.auth-enter-active, .auth-leave-active { transition: opacity 0.25s $authEase; .auth-sheet { transition: transform 0.3s $authEase; } }
+.auth-enter-from, .auth-leave-to { opacity: 0; .auth-sheet { transform: scale(0.96); } }
+.auth-swap-enter-active, .auth-swap-leave-active { transition: opacity 0.15s ease; }
+.auth-swap-enter-from, .auth-swap-leave-to { opacity: 0; }
+
+@media (max-width: 600px) {
+  .auth-overlay { align-items: flex-end; padding: 0; }
+  .auth-sheet {
+    max-width: none;
+    max-height: 94dvh;
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+    background: rgba(28, 28, 30, 0.94);
+  }
+  .auth-sheet__grabber {
+    display: block;
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 36px;
+    height: 5px;
+    margin-left: -18px;
+    border-radius: 3px;
+    background: rgba(235, 235, 245, 0.3);
+  }
+  .auth-sheet__head { margin-bottom: 20px; h2 { margin-top: 12px; } }
+  .auth-enter-from, .auth-leave-to { .auth-sheet { transform: translateY(40px); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-enter-from, .auth-leave-to { .auth-sheet { transform: none; } }
 }

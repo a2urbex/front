@@ -185,7 +185,7 @@ $sat: env(safe-area-inset-top, 0px);
 .ios-row__value { color: $label-2; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
 // libellé + valeur sur une ligne (écran étroit) : le libellé reste entier, c'est la valeur qui se raccourcit
 .ios-row__label:has(+ .ios-row__value) { flex: 1 0 auto; max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ios-row__label + .ios-row__value { flex: 0 1 auto; min-width: 0; }
+.ios-row__label + .ios-row__value { flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .ios-row__select { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .ios-row--link { color: $link; }
 .ios-row--danger { color: $red; justify-content: center; }
@@ -301,6 +301,13 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
   &.is-live { background: color-mix(in srgb, var(--tint) 18%, transparent); color: $primary; }
   &.is-done { background: rgba($green, 0.16); color: $green; } }
 .lists-empty { margin: 24px 16px; color: $label-2; font-size: 15px; text-align: center; }
+// Écran vide : une icône discrète, une phrase, une action (même allure que les onglets Amis)
+.empty-state {
+  display: grid; justify-items: center; gap: 12px; max-width: 420px; margin: 0 auto; padding: 48px 24px; text-align: center;
+  p { margin: 0; max-width: 300px; color: $label-2; font: 400 15px/20px $font-body; text-wrap: pretty; }
+  .ios-pill { height: 34px; padding: 0 18px; display: inline-flex; align-items: center; text-decoration: none; }
+}
+.empty-state__icon { font-size: 26px; color: $label-3; }
 
 // --- Menu en feuille (lisible sur iPhone comme sur Android) : icône + libellé alignés à gauche ---
 .ios-sheet-backdrop {
@@ -401,11 +408,6 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
 // Ajouter à une liste (feuille de favoris)
 .favorite-modal__content-footer-button-create { @include ios-button($primary, var(--on-tint)); height: 50px; font-size: 17px !important; }
 
-// Connexion : onglets segmentés
-.auth-tabs { @include ios-segmented-track; margin-bottom: 8px; }
-.auth-tab { @include ios-segmented-item; }
-.auth-tab.active { @include ios-segmented-on; }
-.auth-container { border-radius: 14px !important; border: 0 !important; background: $bg-2 !important; }
 
 // Formulaire d'ajout de point : en-tête de feuille
 .location-add__title { font: 600 17px $font-body !important; text-transform: none !important; letter-spacing: 0 !important; }
@@ -426,7 +428,7 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
 
 // ===== Barre latérale desktop (style barre latérale macOS) =====
 .header-desktop {
-  background: rgba(22, 22, 24, 0.96) !important; border-right: 0 !important; box-shadow: inset -0.5px 0 0 $separator !important;
+  background: $deskBg !important; border-right: 0 !important; box-shadow: inset -0.5px 0 0 $separator !important;
   font-family: $font-body !important;
 }
 .header-desktop__logo { padding: 18px 20px 6px !important; letter-spacing: 0 !important; }
@@ -583,6 +585,33 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
   @media (min-width: $md) { justify-self: start; min-width: 260px; padding: 0 28px; }
 }
 .list-head__note { margin: 0; color: $label-2; font: 400 13px $font-body; }
+.list-head__actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.list-head__actions > :only-child { grid-column: 1 / -1; }
+.list-head__go--2 { min-width: 0 !important; padding: 0 18px !important; color: $label; &.active { color: $label-2; } }
+@media (min-width: $md) { .list-head__actions { display: flex; } }
+
+// Itinéraire calculé : résumé + ouverture dans une app de navigation
+.list-route { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: $bg-2; }
+.list-route__sum { margin: 0; color: $label; font: 400 15px/20px $font-body; font-variant-numeric: tabular-nums; }
+.list-route__open { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.list-route__open button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 44px; padding: 4px 8px;
+  border: 0; border-radius: 10px; background: $fill; color: $primary; font: 600 15px $font-body; cursor: pointer;
+  small { color: $label-2; font: 400 12px $font-body; }
+  &:active { opacity: 0.8; }
+}
+
+// Exploration en cours : carte hors ligne
+.list-offline {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 8px 8px 14px;
+  border-radius: 12px; background: $bg-2; color: $label; font: 400 15px/20px $font-body;
+  &__icon { flex: none; color: var(--tint); font-size: 15px; }
+  &__text { flex: 1; min-width: 0; small { color: $label-2; font-size: 13px; white-space: nowrap; } }
+  &.is-ready &__icon { color: $green; }
+  &.is-error { color: $red; }
+  button { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: $fill; color: $primary; font: 600 14px $font-body; cursor: pointer; }
+  &__bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--tint); transition: width 0.2s linear; }
+}
 
 // Pas d'image : fond neutre, pictogramme discret (plus d'orange)
 .image-placeholder { background: $bg-3 !important; gap: 6px !important; }
@@ -670,10 +699,13 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
 // ===== Ordinateur, mode panneau : carte au centre, pages au format mobile dans un panneau à droite =====
 $deskPanel: 420px;
 @media (min-width: $md) {
+  // ordinateur : barre latérale, panneau et fond de la liste sur le même gris très foncé
+  // (vue liste plein écran comprise : pas de panneau, mais la barre latérale est là)
+  body.desk-panel, body:has(.header-desktop) { background: $deskBg; }
   body.desk-panel {
     #app .content {
       position: fixed; top: 0; right: 0; bottom: 0; z-index: 7; width: $deskPanel; height: auto; max-height: none;
-      background: $bg; box-shadow: -0.5px 0 0 $separator, -16px 0 40px rgba(0, 0, 0, 0.35);
+      background: $deskBg; box-shadow: -0.5px 0 0 $separator, -16px 0 40px rgba(0, 0, 0, 0.35);
     }
     // Contenu du panneau à l'échelle de la barre latérale (texte ~15px au lieu des 17px du téléphone),
     // proportions intactes : tout le contenu est réduit d'un même facteur
@@ -684,8 +716,12 @@ $deskPanel: 420px;
     #map .map-ctrls { right: calc(#{$deskPanel} + 12px) !important; }
     // le bandeau de titre est fixe mais placé dans le contenu réduit (zoom) : sa largeur est compensée pour couvrir tout le panneau
     .title-container { left: auto !important; right: 0 !important; width: calc(#{$deskPanel} / #{$panelZoom}) !important; }
+    .title-container.large { background: $deskBg !important; }
+    // menus en feuille (« … » d'un ami, d'une liste) : dans le panneau, pas au milieu de la carte
+    #app .content .ios-sheet-backdrop { left: auto; right: 0; width: calc(#{$deskPanel} / #{$panelZoom}); }
     // fiche d'un spot : juste à gauche du panneau
     .location-card-display.ld { right: $deskPanel !important; }
+    .location-card-display.ld .ld-body { zoom: $panelZoom; }
     .header-desktop__section--map { display: none !important; }
 
     // dans le panneau, on reprend les mises en page mobiles
@@ -839,3 +875,34 @@ $deskPanel: 420px;
   background: transparent !important; color: $label !important; font: 400 15px/20px $font-body !important; resize: vertical; outline: none;
 }
 .ln__actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 10px 10px; }
+
+// Amis : écrans vides (une icône au plus, une phrase, une action)
+.friends-empty {
+  display: grid; justify-items: center; gap: 12px; padding: 28px 24px; text-align: center;
+  p { margin: 0; max-width: 300px; color: $label-2; font: 400 15px/20px $font-body; }
+  .ios-pill { height: 34px; padding: 0 18px; }
+}
+.friends-empty__icon { font-size: 26px; color: $label-3; }
+
+// Amis : fil d'activité (une colonne, même sur ordinateur)
+.friends-feed { gap: 22px; }
+.friends-page .friends-feed .ios-group { display: block; background: $bg-2; border-radius: 10px; overflow: hidden; }
+.friends-page .friends-feed .ios-group > .ios-row { min-height: 44px; border-radius: 0; background: none; &::before { display: block !important; } &:hover { background: none; } }
+.friends-page .friends-feed .ios-group > .ios-row + .ios-row::before { left: 64px; }
+.friends-page .friends-feed .ios-group > .ios-row:active:not(:disabled) { background: $bg-3; }
+@media (min-width: $md) { body:not(.desk-panel) .friends-page .friends-feed { max-width: 680px; } }
+.feed-row { align-items: center; padding-block: 10px; }
+.feed-row__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.feed-row__line {
+  font: 400 15px/20px $font-body; color: $label;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  b { font-weight: 600; }
+}
+.feed-row__status { white-space: nowrap; color: $label; &.is-invalid { color: $label-2; } }
+.feed-row__text small { font-size: 13px; color: $label-2; font-variant-numeric: tabular-nums; }
+.feed-row__danger { color: $red; }
+.feed-row__thumb {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; object-fit: cover;
+  background: $bg-3; color: $label-2; font-size: 16px;
+}
+.feed-more { justify-content: center; font-size: 15px; }

@@ -9,6 +9,7 @@ import NotifyPrompt from '@/components/NotifyPrompt.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useExplorationStore } from '@/stores/exploration';
 import { usePositionStore } from '@/stores/position';
+import { startProximityAlerts } from '@/utilities/proximity';
 import { isDemo } from '@/demo/session';
 import { ref, computed, watch, onMounted } from 'vue';
 import { useVersionStore } from '@/stores/version';
@@ -25,6 +26,7 @@ const demo = isDemo();
 const explorationStore = useExplorationStore();
 
 const positionStore = usePositionStore();
+startProximityAlerts();
 if (isDemo()) {
   document.body.classList.add('is-demo');
   const robots = document.createElement('meta');

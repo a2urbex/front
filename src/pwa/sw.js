@@ -64,12 +64,19 @@ registerRoute(
   })
 );
 
+// Tuiles : d'abord la carte hors ligne de l'exploration (cache sans expiration, rempli par la page),
+// sinon le cache ordinaire. Le plan OSM arrive sur a/b/c.tile… : même clé que celle enregistrée.
+const tileCache = new CacheFirst({
+  cacheName: 'a2-tiles',
+  plugins: [okOrOpaque, new ExpirationPlugin({ maxEntries: 1000, maxAgeSeconds: 14 * 24 * 3600, purgeOnQuotaError: true })],
+});
 registerRoute(
   ({ url }) => url.hostname.endsWith('tile.openstreetmap.org') || url.hostname === 'server.arcgisonline.com',
-  new CacheFirst({
-    cacheName: 'a2-tiles',
-    plugins: [okOrOpaque, new ExpirationPlugin({ maxEntries: 600, maxAgeSeconds: 14 * 24 * 3600, purgeOnQuotaError: true })],
-  })
+  async (opts) => {
+    const key = opts.url.href.replace(/^https:\/\/[abc]\.tile\.openstreetmap\.org\//, 'https://tile.openstreetmap.org/');
+    const saved = await caches.match(key, { cacheName: 'a2-offline-tiles' });
+    return saved || tileCache.handle(opts);
+  }
 );
 
 self.addEventListener('push', (event) => {

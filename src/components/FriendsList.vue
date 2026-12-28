@@ -1,13 +1,16 @@
 <script setup>
 import { apiImage } from '@/utilities/apiImage';
-import { onMounted, computed, ref, reactive } from 'vue';
+import { onMounted, onBeforeUnmount, computed, ref, reactive, watch, nextTick } from 'vue';
+import { useRouter } from 'vue-router';
+import { statusEmoji, RATINGS, reasonOf } from '@/utilities/field';
+import { feedTime, feedDay } from '@/utilities/activity';
 import { useProfileStore } from '@/stores/profile';
 import { useUsersStore } from '@/stores/users';
 import { useAuthStore } from '@/stores/auth';
 import { toast } from 'vue3-toastify';
 import Title from '@/components/Title.vue';
 
-// Amis : une recherche de personnes, trois onglets (amis, demandes reçues, envoyées), actions en feuille
+// Amis : une recherche de personnes, quatre onglets (amis, demandes reçues, envoyées, activité), actions en feuille
 const profileStore = useProfileStore();
 const usersStore = useUsersStore();
 const authStore = useAuthStore();
@@ -23,6 +26,9 @@ const sheetFor = ref(null);
 const confirmRemove = ref(false);
 const busy = ref(null);
 const broken = reactive({}); // photos qui ne chargent pas → initiales
+const router = useRouter();
+const searchInput = ref(null);
+const findPeople = () => searchInput.value?.focus();
 
 const people = computed(() => {
   const q = query.value.trim().toLowerCase();
@@ -64,6 +70,63 @@ const removeOrCancel = async () => {
   else await run(u.id, profileStore.cancelFriendRequest, 'Request cancelled');
 };
 
+// --- Activité des amis : chargée au premier affichage de l'onglet, puis par pages (curseur = date) ---
+const feed = ref([]);
+const feedNext = ref(null);
+const feedLoaded = ref(false);
+const feedLoading = ref(false);
+const feedError = ref(false);
+const thumbBroken = reactive({});
+
+const loadFeed = async (more = false) => {
+  if (feedLoading.value) return;
+  feedLoading.value = true;
+  feedError.value = false;
+  try {
+    const data = await profileStore.getFriendActivity(more ? feedNext.value : null);
+    feed.value = more ? [...feed.value, ...(data?.list || [])] : data?.list || [];
+    feedNext.value = data?.next || null;
+    feedLoaded.value = true;
+  } catch {
+    feedError.value = true;
+  } finally {
+    feedLoading.value = false;
+  }
+};
+
+// regroupé par jour, dans l'ordre reçu (du plus récent au plus ancien)
+const feedDays = computed(() => {
+  const days = [];
+  for (const e of feed.value) {
+    const label = feedDay(e.date);
+    if (days.at(-1)?.label !== label) days.push({ label, items: [] });
+    days.at(-1).items.push(e);
+  }
+  return days;
+});
+
+const statusLabel = (s) => {
+  if (s?.status === 'valid') return RATINGS.find((r) => r.key === s.rating)?.label || 'Valid';
+  if (s?.status === 'invalid') return reasonOf(s.invalidReason)?.label || 'Invalid';
+  return '';
+};
+const thumb = (e) => (thumbBroken[e.spot.id + e.date] ? '' : apiImage(e.spot.image));
+const catIcon = (e) => ['fas', (e.spot.categoryIcon || 'fa-location-dot').replace(/^fa-/, '')];
+const openSpot = (e) => router.push('/location/' + e.spot.id);
+
+// défilement infini : la ligne « Load more » charge la suite dès qu'elle devient visible
+const sentinel = ref(null);
+let io = null;
+watch(sentinel, (el) => {
+  io?.disconnect();
+  if (!el || typeof IntersectionObserver === 'undefined') return;
+  io = new IntersectionObserver((entries) => { if (entries.some((x) => x.isIntersecting) && feedNext.value) loadFeed(true); });
+  io.observe(el);
+});
+onBeforeUnmount(() => io?.disconnect());
+
+watch(tab, (t) => { if (t === 'activity' && !feedLoaded.value) loadFeed(); });
+
 onMounted(() => {
   profileStore.getFriends().catch(() => {});
   usersStore.getAll().catch(() => {});
@@ -75,7 +138,7 @@ onMounted(() => {
   <div class="ios-page friends-page">
     <label class="ios-search" for="friends-search">
       <font-awesome-icon :icon="['fas', 'magnifying-glass']" />
-      <input id="friends-search" v-model="query" type="search" placeholder="Search people" autocomplete="off" />
+      <input id="friends-search" ref="searchInput" v-model="query" type="search" placeholder="Search people" autocomplete="off" />
     </label>
 
     <!-- Résultats de recherche -->
@@ -100,6 +163,7 @@ onMounted(() => {
           Requests<span v-if="received.length" class="ios-badge">{{ received.length }}</span>
         </button>
         <button role="tab" :aria-selected="tab === 'sent'" :class="{ on: tab === 'sent' }" @click="tab = 'sent'">Sent</button>
+        <button role="tab" :aria-selected="tab === 'activity'" :class="{ on: tab === 'activity' }" @click="tab = 'activity'">Activity</button>
       </div>
 
       <section class="ios-section" v-if="tab === 'friends'">
@@ -113,7 +177,11 @@ onMounted(() => {
             <button class="list-row__more" :aria-label="`Actions for ${u.username}`" @click="openSheet(u)"><font-awesome-icon :icon="['fas', 'ellipsis']" /></button>
           </div>
         </div>
-        <p v-else class="ios-footer">No friends yet. Search for someone above to send a request.</p>
+        <div v-else class="friends-empty">
+          <font-awesome-icon :icon="['fas', 'users']" class="friends-empty__icon" />
+          <p>No friends yet. Their spots and visits show up here once they accept.</p>
+          <button class="ios-pill ios-pill--tint" @click="findPeople">Find people</button>
+        </div>
       </section>
 
       <section class="ios-section" v-if="tab === 'received'">
@@ -130,7 +198,9 @@ onMounted(() => {
             </span>
           </div>
         </div>
-        <p v-else class="ios-footer">No friend request right now.</p>
+        <div v-else class="friends-empty">
+          <p>No friend requests right now.</p>
+        </div>
       </section>
 
       <section class="ios-section" v-if="tab === 'sent'">
@@ -145,7 +215,48 @@ onMounted(() => {
             <button class="list-row__more" :aria-label="`Actions for ${u.username}`" @click="openSheet(u)"><font-awesome-icon :icon="['fas', 'ellipsis']" /></button>
           </div>
         </div>
-        <p v-else class="ios-footer">You have no request waiting for an answer.</p>
+        <div v-else class="friends-empty">
+          <p>No request waiting for an answer.</p>
+        </div>
+      </section>
+
+      <section class="ios-section friends-feed" v-if="tab === 'activity'">
+        <template v-if="feed.length">
+          <div v-for="day in feedDays" :key="day.label" class="ios-section">
+            <h3 class="ios-header">{{ day.label }}</h3>
+            <div class="ios-group">
+              <button v-for="e in day.items" :key="e.type + e.spot.id + e.friend.id + e.date" class="ios-row feed-row" @click="openSpot(e)">
+                <img v-if="avatar(e.friend) && !broken[e.friend.id]" class="ios-avatar" :src="avatar(e.friend)" alt="" @error="broken[e.friend.id] = true" />
+                <span v-else class="ios-avatar">{{ initials(e.friend) }}</span>
+                <span class="feed-row__text">
+                  <span class="feed-row__line">
+                    <b>{{ e.friend.username }}</b>
+                    <template v-if="e.type === 'added'"> added <b>{{ e.spot.name }}</b></template>
+                    <template v-else> marked <b>{{ e.spot.name }}</b> as <span class="feed-row__status" :class="'is-' + e.spot.status">{{ statusEmoji(e.spot) }} {{ statusLabel(e.spot) }}</span></template>
+                  </span>
+                  <small>{{ feedTime(e.date) }}<template v-if="e.spot.danger"> · <span class="feed-row__danger">Danger</span></template></small>
+                </span>
+                <img v-if="thumb(e)" class="feed-row__thumb" :src="thumb(e)" alt="" loading="lazy" @error="thumbBroken[e.spot.id + e.date] = true" />
+                <span v-else class="feed-row__thumb"><font-awesome-icon :icon="catIcon(e)" /></span>
+              </button>
+            </div>
+          </div>
+          <div v-if="feedNext" class="ios-group">
+            <button ref="sentinel" class="ios-row ios-row--link feed-more" :disabled="feedLoading" @click="loadFeed(true)">{{ feedLoading ? 'Loading…' : 'Load more' }}</button>
+          </div>
+        </template>
+        <div v-else-if="feedError" class="friends-empty">
+          <p>Couldn't load activity.</p>
+          <button class="ios-pill" @click="loadFeed()">Try again</button>
+        </div>
+        <div v-else-if="feedLoaded && !friends.length" class="friends-empty">
+          <font-awesome-icon :icon="['fas', 'users']" class="friends-empty__icon" />
+          <p>Add friends to see the spots they add and visit.</p>
+          <button class="ios-pill ios-pill--tint" @click="findPeople">Find people</button>
+        </div>
+        <div v-else-if="feedLoaded" class="friends-empty">
+          <p>Nothing new from your friends yet.</p>
+        </div>
       </section>
     </template>
   </div>

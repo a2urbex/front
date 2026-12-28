@@ -151,6 +151,7 @@ const sentence = (e) => {
     admin_action: [lcFirst(e.target?.label || 'made an admin change')],
     admin_roles: ['changed the roles of ', t, ` to ${roles(m.to) || 'none'}`],
     admin_approve: ['gave access to ', t],
+    admin_reject: ['declined the access request of ', t],
     admin_suspend: ['put ', t, ' back on hold'],
     admin_user_delete: ['deleted the account ', t],
     backup_download: ['downloaded a backup: ', t],

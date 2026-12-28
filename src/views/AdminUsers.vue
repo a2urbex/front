@@ -15,10 +15,13 @@ const getUserImageUrl = (user) => {
     : '/default-user.png';
 };
 
+// pending : 0 approuvé · 1 en attente · 2 refusé
 const isPending = (user) => Number(user.pending) === 1;
+const isDeclined = (user) => Number(user.pending) === 2;
 
 const pendingUsers = computed(() => usersStore.users.filter(isPending));
-const approvedUsers = computed(() => usersStore.users.filter(u => !isPending(u)));
+const approvedUsers = computed(() => usersStore.users.filter(u => !isPending(u) && !isDeclined(u)));
+const declinedUsers = computed(() => usersStore.users.filter(isDeclined));
 
 const toggleUserRoles = (userId) => {
   selectedUserId.value = selectedUserId.value === userId ? null : userId;
@@ -45,9 +48,9 @@ const approveUser = async (user) => {
 };
 
 const rejectUser = async (user) => {
-  if (!confirm(`Reject access request from ${user.username}?`)) return;
+  if (!confirm(`Reject access request from ${user.username}? They won't be able to log in. You can approve them later.`)) return;
   try {
-    await usersStore.updatePending(user.id, 0);
+    await usersStore.updatePending(user.id, 2);
   } catch (error) {
     console.error('Failed to reject user:', error);
   }
@@ -72,7 +75,7 @@ onMounted(async () => {
           <span class="admin-page__badge">{{ pendingUsers.length }} pending</span>
         </div>
         <p class="admin-page__section-hint">
-          These users registered and are awaiting approval. Approve to grant Superuser access, or reject to dismiss the request.
+          These users registered and are awaiting approval. Approve to grant Superuser access, or reject to block the account.
         </p>
 
         <div class="admin-page__users">
@@ -191,6 +194,34 @@ onMounted(async () => {
               @update:roles="(newRoles) => updateUserRoles(user.id, newRoles)"
               @close="toggleUserRoles(null)"
             />
+          </div>
+        </div>
+      </section>
+
+      <section class="admin-page__section" v-if="declinedUsers.length">
+        <div class="admin-page__section-header">
+          <h3>Declined</h3>
+          <span class="admin-page__badge admin-page__badge--muted">{{ declinedUsers.length }}</span>
+        </div>
+        <p class="admin-page__section-hint">These accounts can't log in. Approve one to give it Superuser access.</p>
+
+        <div class="admin-page__users">
+          <div v-for="user in declinedUsers" :key="user.id" class="admin-page__user">
+            <router-link :to="`/profile/${user.id}`" class="admin-page__user-link">
+              <img v-if="user.image" :src="getUserImageUrl(user)" :alt="user.username" class="admin-page__user-image" />
+              <div v-else class="admin-page__user-image-placeholder">
+                <font-awesome-icon :icon="['fa', 'user']" />
+              </div>
+              <div class="admin-page__user-info">
+                <div class="admin-page__user-info-username"><span class="username-text">{{ user.username }}</span></div>
+                <div class="admin-page__user-info-email">{{ user.email }}</div>
+              </div>
+            </router-link>
+            <div class="admin-page__user-actions">
+              <button class="admin-page__action admin-page__action--approve" @click="approveUser(user)" title="Approve as Superuser" aria-label="Approve as Superuser">
+                <font-awesome-icon :icon="['fa', 'check']" />
+              </button>
+            </div>
           </div>
         </div>
       </section>

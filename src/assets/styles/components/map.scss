@@ -1243,3 +1243,76 @@ body:not(.has-title) #map .map-ctrls { top: calc(12px + #{$sat}); }
 
 // Visiteur sur une liste partagée : bascule Carte / Liste aussi sur ordinateur, sans barre d'onglets dessous
 .view-toggle.view-toggle--guest { display: inline-flex; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); }
+
+// ===== Recherche le long d'un trajet =====
+// Mobile : formulaire plein écran (une feuille basse serait couverte par le clavier iOS), monté dans <body>
+.trip-form {
+  position: fixed; inset: 0; z-index: 1300; display: flex; flex-direction: column;
+  background: $bg; color: $label; font-family: $font-body; outline: none;
+  padding-top: $sat;
+  h2 { margin: 0; font: 600 17px/22px $font-body; color: $label; text-transform: none; letter-spacing: 0; }
+}
+.trip-form__head { position: relative; flex: none; display: grid; place-items: center; height: $titleHeight; .trip-link { position: absolute; left: 0; top: 4px; padding: 0 16px; } }
+.trip-form__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 20px; padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.trip-link { height: 44px; padding: 0 8px; border: 0; background: none; color: $primary; font: 400 17px $font-body; cursor: pointer; }
+.trip-field {
+  &.ios-row { min-height: 52px; padding-right: 4px; }
+  &.is-on { background: rgba(255, 255, 255, 0.08); }
+  input::placeholder { color: $label-2 !important; opacity: 1; }
+}
+.trip-wipe { flex: none; width: 44px; height: 44px; border: 0; background: none; color: $label-2; font-size: 15px; cursor: pointer; }
+.trip-error { margin: 0; padding: 0 16px; color: #ff6961; font: 400 14px/20px $font-body; }
+.trip-empty { margin: 0; padding: 14px 16px; color: $label-2; font: 400 16px/20px $font-body; }
+.trip-option {
+  &.ios-row { min-height: 48px; justify-content: space-between; }
+  &.is-on { background: $bg-3; }
+  span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  small { flex: none; max-width: 55%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: $label-2; font-size: 14px; }
+}
+.trip-range {
+  padding: 14px 16px 10px;
+  input[type='range'] {
+    -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer;
+    &::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--tint) var(--p), #{$contrast-2} var(--p)); }
+    &::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--tint) var(--p), #{$contrast-2} var(--p)); }
+    &::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
+    &::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
+    &:focus-visible { outline: 2px solid var(--tint); outline-offset: -4px; border-radius: 10px; }
+  }
+}
+.trip-range__head { display: flex; justify-content: space-between; font: 400 17px/22px $font-body; b { color: $primary; font-weight: 600; font-variant-numeric: tabular-nums; } }
+.trip-range__ends { display: flex; justify-content: space-between; color: $label-2; font: 400 13px/16px $font-body; }
+.trip-go { display: flex; align-items: center; justify-content: center; gap: 10px; .ios-spinner { border-color: color-mix(in srgb, var(--on-tint) 25%, transparent); border-top-color: var(--on-tint); } }
+.trip-go:focus-visible, .trip-btn--main:focus-visible { outline: 2px solid #fff !important; outline-offset: 2px; }
+
+#map .trip-card {
+  position: absolute; z-index: 9; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 14px 14px 0 0; background: $bg-2; color: $label; font-family: $font-body; box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.45);
+  @media (max-width: $md) { &.is-open { height: 60%; } }
+  h2 { margin: 0; font: 600 18px/24px $font-body; color: $label; text-transform: none; letter-spacing: 0; outline: none; overflow-wrap: anywhere; }
+  p { margin: 0; }
+}
+.trip-card__top { flex: none; display: grid; gap: 12px; padding: 14px 16px 12px; }
+.trip-card__head { display: flex; align-items: flex-start; .trip-link { flex: none; margin-top: -8px; font-size: 16px; &:last-child { margin-right: -8px; } } }
+.trip-card__text { flex: 1; min-width: 0; p { color: $label-2; font: 400 14px/20px $font-body; font-variant-numeric: tabular-nums; } }
+.trip-card__hint { font: 400 15px/21px $font-body; }
+.trip-card__actions { display: flex; gap: 8px; }
+.trip-btn { flex: 1; min-width: 0; height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: #3a3a3c; color: $label; font: 600 16px $font-body; cursor: pointer; &--main { background: $primary; color: var(--on-tint); } &:active { opacity: 0.8; } }
+.trip-card__list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 0.5px solid $separator; }
+#map .trip-row { min-height: 64px; padding-block: 8px; & + .trip-row::before { left: 72px !important; } }
+.trip-row__at { flex: none; color: $label-2; font: 400 13px $font-body; font-variant-numeric: tabular-nums; }
+
+.trip-end { border-radius: 50%; background: #fff; color: #000; font: 700 13px/24px $font-body; text-align: center; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55); }
+#map .map-ctrl-btn:disabled { opacity: 0.35; cursor: default; }
+
+@media (max-width: $md) {
+  // attribution (obligatoire) et chargement au-dessus de la carte de résultat
+  #map .leaflet-bottom.leaflet-right { bottom: calc(2px + var(--trip-h, 0px)); }
+  #map.has-trip .map-loading { bottom: calc(24px + var(--trip-h, 0px)); }
+}
+@media (min-width: $md) {
+  #map .trip-form, #map .trip-card { position: absolute; inset: 12px auto auto 56px; z-index: 9; width: 360px; height: auto; max-height: calc(100% - 24px); padding-top: 0; border-radius: 14px; background: $bg-2; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5); }
+  #map .trip-form { overflow: hidden; .ios-group { background: $bg-3; } .trip-option.is-on { background: #48484a; } }
+  // une page est ouverte dans le panneau de droite : pas la place pour deux
+  body.desk-panel #map .trip-form, body.desk-panel #map .trip-card { display: none; }
+}

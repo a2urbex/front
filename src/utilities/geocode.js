@@ -1,9 +1,13 @@
 // Recherche de villes : Photon (géocodeur OpenStreetMap de Komoot), sans clé ni compte, fait pour l'autocomplétion
-const LAYERS = ['city', 'locality', 'district', 'county', 'state'].map((l) => `&layer=${l}`).join('')
+const LAYERS = ['city', 'locality', 'district', 'county', 'state']
 
-export const searchPlaces = async (q, signal) => {
-  const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&lang=en${LAYERS}`, { signal })
-  if (!res.ok) return []
+// strict : une panne lève une erreur au lieu de ressembler à « aucun résultat »
+export const searchPlaces = async (q, signal, { layers = LAYERS, strict = false } = {}) => {
+  const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&lang=en${layers.map((l) => `&layer=${l}`).join('')}`, { signal })
+  if (!res.ok) {
+    if (strict) throw new Error(`HTTP ${res.status}`)
+    return []
+  }
   const { features = [] } = await res.json()
   const seen = new Set()
   return features

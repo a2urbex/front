@@ -16,7 +16,7 @@ const demoCall = async (method, route, body) => {
     }
 };
 
-// opts.quiet : pas de toast d'erreur (l'appelant gère) ; opts.timeout : abandon après n ms (réseau faible sur le terrain)
+// opts.quiet : pas de toast d'erreur (l'appelant gère) ; opts.signal : annulation par l'appelant ; opts.timeout : abandon après n ms (réseau faible sur le terrain)
 let offlineToastAt = 0;
 export function request(method, route, body, opts = {}) {
     // Connexion / inscription depuis l'accueil pendant une démo : vraie API (le login quitte la démo)
@@ -46,7 +46,8 @@ export function request(method, route, body, opts = {}) {
         params.body = isFormData ? body : JSON.stringify(body);
     }
 
-    if (opts.timeout) params.signal = AbortSignal.timeout(opts.timeout);
+    if (opts.signal) params.signal = opts.signal;
+    else if (opts.timeout) params.signal = AbortSignal.timeout(opts.timeout);
 
     return fetch(`${import.meta.env.VITE_API_BASE_URL}${route}`, params)
         .then((res) => {
@@ -56,7 +57,7 @@ export function request(method, route, body, opts = {}) {
             } else {
                 if (!res.ok) {
                     return res.text().then((text) => {
-                        throw new Error(text || 'Server error');
+                        throw Object.assign(new Error(text || 'Server error'), { status: res.status });
                     });
                 }
                 return res.json();

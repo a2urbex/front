@@ -120,6 +120,33 @@ const routes = [
     const list = filterLocations(b);
     return { count: list.length, list: list.map(publicLoc) };
   }],
+  // Trajet de démo : ligne légèrement courbe, sans appel réseau
+  ['POST', /^\/location\/route$/, (_m, b) => {
+    const from = [b.from.lat, b.from.lon], to = [b.to.lat, b.to.lon], n = 80;
+    const points = Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n, bend = Math.sin(t * Math.PI) * 0.06 + Math.sin(t * 21) * 0.006;
+      return [from[0] + (to[0] - from[0]) * t + (to[1] - from[1]) * bend, from[1] + (to[1] - from[1]) * t - (to[0] - from[0]) * bend];
+    });
+    const along = [0];
+    const dist = (p, q) => 2 * R * Math.asin(Math.sqrt(Math.sin(rad(q[0] - p[0]) / 2) ** 2 + Math.cos(rad(p[0])) * Math.cos(rad(q[0])) * Math.sin(rad(q[1] - p[1]) / 2) ** 2));
+    for (let i = 1; i <= n; i++) along.push(along[i - 1] + dist(points[i - 1], points[i]));
+    ensureCountries(db, [...new Set(points.map((p) => countryAt(...p)?.id).filter(Boolean))]);
+    const locate = (l) => {
+      const k = Math.cos(rad(l.lat)) * rad(1) * R, ky = rad(1) * R;
+      let best = { offRouteM: Infinity };
+      for (let i = 1; i <= n; i++) {
+        const [a, c] = [points[i - 1], points[i]];
+        const ax = (a[1] - l.lon) * k, ay = (a[0] - l.lat) * ky, dx = (c[1] - a[1]) * k, dy = (c[0] - a[0]) * ky;
+        const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+        const d = Math.hypot(ax + t * dx, ay + t * dy);
+        if (d < best.offRouteM) best = { offRouteM: Math.round(d), routeM: Math.round(along[i - 1] + t * (along[i] - along[i - 1])) };
+      }
+      return best;
+    };
+    const near = filterLocations({ ...b, countries: [] }).map((l) => ({ ...publicLoc(l), ...locate(l) })).filter((l) => l.offRouteM <= b.radiusKm * 1000);
+    const list = near.sort((x, y) => x.offRouteM - y.offRouteM).slice(0, 5000).sort((x, y) => x.routeM - y.routeM);
+    return { count: near.length, truncated: near.length > 5000, route: { points, distanceM: Math.round(along[n]) }, list };
+  }],
   ['POST', /^\/location\/histogram$/, (_m, b) => {
     const weeks = new Map();
     for (const l of filterLocations({ ...b, dateFrom: null, dateTo: null })) {

@@ -299,6 +299,42 @@ const applyDefaultView = () => {
 }
 watch(() => filterStore.defaultView, applyDefaultView)
 
+// Ville choisie dans la recherche : cadrée sur son emprise, sinon centrée à l'échelle d'une ville
+const applyFocus = () => {
+  const f = mapStore.focus
+  if (!map || !f) return
+  touched = true
+  if (f.bounds) map.fitBounds(f.bounds, { padding: [24, 24], maxZoom: 14 })
+  else map.setView(f.center, 13)
+  mapStore.focus = null
+}
+watch(() => mapStore.focus, applyFocus)
+
+// Fond de carte : plan OSM assombri en CSS (.map-tiles-dark) ou photo satellite Esri, tous deux sans clé
+const satellite = ref(localStorage.getItem('mapSatellite') === '1')
+let baseLayer = null
+const setBaseLayer = () => {
+  if (!map) return
+  if (baseLayer) map.removeLayer(baseLayer)
+  baseLayer = satellite.value
+    ? L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
+        maxZoom: 19,
+        maxNativeZoom: 18,
+      })
+    : L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 19,
+        className: 'map-tiles-dark',
+      })
+  baseLayer.addTo(map)
+}
+const toggleSatellite = () => {
+  satellite.value = !satellite.value
+  localStorage.setItem('mapSatellite', satellite.value ? '1' : '0')
+  setBaseLayer()
+}
+
 
 const initMap = () => {
   if (map || !mapEl.value) return
@@ -316,12 +352,7 @@ const initMap = () => {
     drawMode.value = null
     mapStore.setZone(zone)
   }, (n) => { polyPoints.value = n })
-  // Tuiles OSM sans clé, assombries en CSS (.map-tiles-dark)
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    maxZoom: 19,
-    className: 'map-tiles-dark',
-  }).addTo(map)
+  setBaseLayer()
   cluster = L.markerClusterGroup({
     chunkedLoading: true,
     maxClusterRadius: 40,
@@ -336,6 +367,7 @@ const initMap = () => {
     if (!map) return
     map.invalidateSize()
     applyDefaultView() // recadre avec la vraie taille
+    applyFocus() // ville choisie pendant que la carte était fermée
   }, 250)
   renderMarkers()
 }
@@ -354,6 +386,7 @@ const destroyMap = () => {
     map.remove()
     map = null
   }
+  baseLayer = null
   // markercluster ajoute les points par lots (chunkedLoading) : un lot en attente planterait sur la carte supprimée
   if (cluster) {
     const noop = () => {}
@@ -452,6 +485,9 @@ onBeforeUnmount(destroyMap)
               <font-awesome-icon :icon="['fas', 'calendar-days']" />
             </button>
           </template>
+          <button class="map-ctrl-btn" :class="{ active: satellite }" @click="toggleSatellite" :title="satellite ? 'Map view' : 'Satellite view'" :aria-label="satellite ? 'Map view' : 'Satellite view'" :aria-pressed="satellite">
+            <font-awesome-icon :icon="['fas', 'satellite']" />
+          </button>
           <button class="map-ctrl-btn" :class="{ active: mapStore.showInvalid }" @click="toggleInvalid" title="Show invalid points" aria-label="Show invalid points">
             <font-awesome-icon :icon="['fas', 'ban']" />
           </button>
@@ -461,7 +497,7 @@ onBeforeUnmount(destroyMap)
         <div v-if="isGlobal" class="map-topbar d-none">
           <button class="map-topbar__search" @click="openSearch">
             <font-awesome-icon :icon="['fas', 'magnifying-glass']" />
-            <span>{{ filterStore.query || 'Search & filters' }}</span>
+            <span>{{ filterStore.query || 'City, spot or filters' }}</span>
             <small v-if="mapStore.locations?.length">{{ mapStore.locations.length.toLocaleString('en-US') }}</small>
             <b v-if="activeFilterCount" class="map-topbar__count" :aria-label="`${activeFilterCount} filters on`">{{ activeFilterCount }}</b>
           </button>

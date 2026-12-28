@@ -29,6 +29,7 @@ export const useMapStore = defineStore('Map', {
     // Lien partagé (un point ou une liste) : points fournis par la page, carte floutée jusqu'à « Load map »
     sharedLoaded: false,
     sharedCardOpen: true, // fiche du point partagé (page /location/:id), rouverte par un tap sur le point
+    focus: null, // ville choisie dans la recherche : { center, bounds }, la carte s'y cadre
   }),
   actions: {
     setType(type, typeId = null) {

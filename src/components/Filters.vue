@@ -1,5 +1,6 @@
 <script setup>
-import { ref, onMounted, toRaw, computed } from 'vue';
+import { ref, onMounted, toRaw, computed, watch } from 'vue';
+import { searchPlaces } from '@/utilities/geocode';
 import { useLocationStore } from '@/stores/location';
 import { useFilterUIStore } from '@/stores/filterUI';
 import { useAuthStore } from '@/stores/auth';
@@ -36,6 +37,47 @@ onMounted(async () => {
   filterStore.init();
 });
 
+// Recherche : le texte tapé ne filtre rien tout de suite. On propose d'abord les villes,
+// puis une ligne « spots dont le nom contient… » (aussi validée par Entrée).
+const text = ref(filterStore.query);
+watch(() => filterStore.query, (q) => { text.value = q; }); // ville choisie ou filtres réinitialisés
+const typed = computed(() => text.value.trim());
+const showSuggestions = computed(() => typed.value.length >= 2 && typed.value !== filterStore.query.trim());
+
+const places = ref([]);
+const placesLoading = ref(false);
+let placeTimer = null;
+let placeCtrl = null;
+watch(typed, (q) => {
+  clearTimeout(placeTimer);
+  placeCtrl?.abort();
+  places.value = [];
+  if (props.hideSearch || q.length < 3) { placesLoading.value = false; return; }
+  placesLoading.value = true;
+  placeTimer = setTimeout(async () => {
+    placeCtrl = new AbortController();
+    try {
+      places.value = await searchPlaces(q, placeCtrl.signal);
+      placesLoading.value = false;
+    } catch { /* requête annulée (nouvelle frappe) ou hors ligne */ }
+  }, 300);
+});
+
+const pickPlace = (place) => {
+  places.value = [];
+  filterStore.goToPlace(place);
+};
+
+const searchSpots = () => {
+  filterStore.query = typed.value;
+  filterStore.applyFilters();
+};
+
+// Champ vidé : on retire tout de suite le filtre par nom
+const onInput = () => {
+  if (!typed.value && filterStore.query) searchSpots();
+};
+
 const pressTimer = ref(null);
 const pressTriggered = ref(false);
 
@@ -65,7 +107,7 @@ const cancelSourcePress = (event) => {
       <div class="filter__search" v-if="!hideSearch">
         <label class="ios-search filter__field" :for="`${idPrefix}filter-q`">
           <font-awesome-icon :icon="['fas', 'magnifying-glass']" />
-          <input :id="`${idPrefix}filter-q`" type="search" placeholder="Search spots" autocomplete="off" @focus="filterUIStore.setShowContent(true)" v-model="filterStore.query" @input="filterStore.applyFilters" />
+          <input :id="`${idPrefix}filter-q`" type="search" placeholder="City or spot name" autocomplete="off" enterkeyhint="search" @focus="filterUIStore.setShowContent(true)" v-model="text" @input="onInput" @keydown.enter.prevent="searchSpots" />
         </label>
         <button
           class="filter__search-close d-none"
@@ -78,6 +120,28 @@ const cancelSourcePress = (event) => {
       </div>
 
       <div class="filter__filters" v-show="filterUIStore.showContent || hideSearch">
+        <div v-if="showSuggestions && !hideSearch" class="filter__suggest">
+          <template v-if="typed.length >= 3">
+            <p class="filter__suggest-head">Cities</p>
+            <div class="filter__suggest-group">
+              <button v-for="place in places" :key="place.key" type="button" class="filter__place" @click="pickPlace(place)">
+                <font-awesome-icon :icon="['fas', 'location-dot']" />
+                <span class="filter__place-name">{{ place.name }}</span>
+                <span v-if="place.context" class="filter__place-context">{{ place.context }}</span>
+              </button>
+              <p v-if="!places.length" class="filter__place-empty">{{ placesLoading ? 'Searching…' : 'No city found' }}</p>
+            </div>
+          </template>
+          <p class="filter__suggest-head">Spots</p>
+          <div class="filter__suggest-group">
+            <button type="button" class="filter__place" @click="searchSpots">
+              <font-awesome-icon :icon="['fas', 'magnifying-glass']" />
+              <span class="filter__place-name">Name contains “{{ typed }}”</span>
+            </button>
+          </div>
+        </div>
+
+        <template v-else>
         <div class="filter__group">
         <div v-for="(filterItems, filterKey) in filteredFilters" :key="filterKey" class="filter-section">
           <input class="filter__item" type="checkbox" :id="`${idPrefix}${filterKey.charAt(0).toUpperCase() + filterKey.slice(1)}`" />
@@ -122,6 +186,7 @@ const cancelSourcePress = (event) => {
           {{ Number(locationStore.totalLocations).toLocaleString('en-US') }} spot{{ locationStore.totalLocations !== 1 ? 's' : '' }} match
         </div>
         <button @click="filterStore.clearFilters" class="filter__clear">Reset filters</button>
+        </template>
       </div>
     </div>
   </div>

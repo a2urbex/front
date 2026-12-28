@@ -65,7 +65,7 @@ registerRoute(
 );
 
 registerRoute(
-  ({ url }) => url.hostname.endsWith('tile.openstreetmap.org'),
+  ({ url }) => url.hostname.endsWith('tile.openstreetmap.org') || url.hostname === 'server.arcgisonline.com',
   new CacheFirst({
     cacheName: 'a2-tiles',
     plugins: [okOrOpaque, new ExpirationPlugin({ maxEntries: 600, maxAgeSeconds: 14 * 24 * 3600, purgeOnQuotaError: true })],

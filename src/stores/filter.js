@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { useFilterUIStore } from './filterUI';
 import { useLocationStore } from './location';
+import { useMapStore } from './map';
 import { request } from '@/services/api';
 
 // Géoloc envoyée uniquement si l'utilisateur l'a déjà autorisée (aucune demande ici)
@@ -117,6 +118,19 @@ export const useFilterStore = defineStore('filter', {
 
       const locationStore = useLocationStore();
       locationStore.fetchLocations(1, cleanedFilters);
+    },
+
+    // Ville choisie dans la recherche : la carte s'y cadre, sur le pays de la ville
+    goToPlace(place) {
+      const mapStore = useMapStore();
+      this.query = '';
+      const countries = this.filters.countries || {};
+      const countryId = Object.keys(countries).find((id) => countries[id].toLowerCase() === place.country?.toLowerCase());
+      if (countryId && !this.selectedFilters.countries?.includes(countryId)) this.selectedFilters.countries = [countryId];
+      this.applyFilters();
+      mapStore.open = true;
+      mapStore.focus = { center: place.center, bounds: place.bounds };
+      useFilterUIStore().setShowContent(false);
     },
 
     clearFilters() {

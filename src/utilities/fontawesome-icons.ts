@@ -10,6 +10,7 @@ import {
   faCloudArrowDown,
   faEllipsis,
   faLocationDot,
+  faSatellite,
   faDiamondTurnRight,
   faArrowUpFromBracket,
   faCircleUser,
@@ -88,6 +89,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 
 library.add(
+  faSatellite,
   faLocationCrosshairs,
   faPalette,
   faCloudArrowDown,

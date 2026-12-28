@@ -6,12 +6,14 @@ import L from 'leaflet';
 import { icon as faIcon } from '@fortawesome/fontawesome-svg-core';
 import 'leaflet.markercluster';
 import { useLocationStore } from '@/stores/location';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useMapStore } from '@/stores/map';
 import LocationCardDisplay from './LocationCardDisplay.vue';
 import DateSlider from './DateSlider.vue';
 import Filters from './Filters.vue';
+import RouteSearch from './RouteSearch.vue';
+import { useTripStore } from '@/stores/trip';
 import { createZoneDraw } from '@/utilities/zoneDraw';
 import { useFavoritesStore } from '@/stores/favorites';
 import { useFilterStore } from '@/stores/filter';
@@ -29,6 +31,8 @@ const props = defineProps({
 });
 
 const route = useRoute()
+const router = useRouter()
+const trip = useTripStore()
 const mapStore = useMapStore();
 const authStore = useAuthStore();
 const isAdmin = computed(() => authStore.userProfile?.isAdmin || false);
@@ -223,13 +227,13 @@ const onStatusUpdated = (updated) => {
   mapStore.locations = hide
     ? mapStore.locations.filter((l) => l.id !== updated.id)
     : mapStore.locations.map((l) => (l.id === updated.id ? updated : l))
-  mapStore.syncCache()
+  mapStore.syncCache(updated.id, hide ? null : updated)
   if (hide) overlayOpen.value = false
   else itemSelected.value = updated
 }
 
 // Carte globale : rien n'est chargé avant « Load spots » ; les listes (favoris) se chargent toujours
-const canLoad = () => mapStore.type !== 'location' || mapStore.spotsRequested
+const canLoad = () => mapStore.type !== 'location' || mapStore.spotsRequested || !!trip.result
 
 // --- Zone dessinée + frise des imports (carte globale uniquement) ---
 const favoritesStore = useFavoritesStore()
@@ -268,6 +272,97 @@ const clearZone = () => {
   drawMode.value = null
 }
 
+// --- Recherche le long d'un trajet ---
+const mapBox = ref(null)
+let tripLayers = []
+let bandParts = []
+const TRIP_CREDIT = 'Route <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Fix the map</a>'
+
+const openTrip = async () => {
+  if (drawMode.value) clearZone()
+  if (route.path !== '/locations') await router.push('/locations')
+  trip.open()
+}
+
+// Bande de la distance choisie : un trait dont l'épaisseur suit le zoom. Découpée en tranches de latitude,
+// car un même nombre de mètres fait plus de pixels au nord ; l'opacité est sur le calque, les raccords ne se voient pas
+const styleBand = () => {
+  if (!map || !trip.result) return
+  for (const { layer, lat } of bandParts) {
+    const px = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (256 * 2 ** map.getZoom())
+    const weight = (2 * trip.result.radiusKm * 1000) / px
+    // très zoomé : l'écran entier est dans la bande, inutile de dessiner un trait géant
+    layer.setStyle({ weight: Math.max(1, weight), opacity: weight > 6000 ? 0 : 1 })
+  }
+}
+
+const drawTrip = () => {
+  if (!map) return
+  tripLayers.forEach((l) => map.removeLayer(l))
+  tripLayers = []
+  bandParts = []
+  map.attributionControl.removeAttribution(TRIP_CREDIT)
+  if (!trip.result || !isGlobal.value) return
+
+  const pts = trip.result.points
+  const line = { pane: 'tripPane', interactive: false, lineCap: 'round', lineJoin: 'round' }
+  let part = [pts[0]]
+  for (let i = 1; i < pts.length; i++) {
+    part.push(pts[i])
+    if (i === pts.length - 1 || Math.abs(pts[i][0] - part[0][0]) > 0.5) {
+      const layer = L.polyline(part, { ...line, pane: 'tripBandPane', color: '#0a84ff', noClip: true })
+      bandParts.push({ layer, lat: (pts[i][0] + part[0][0]) / 2 })
+      part = [pts[i]]
+    }
+  }
+  const end = (p, letter) => L.marker(p, { pane: 'tripEndPane', interactive: false, keyboard: false, icon: L.divIcon({ html: letter, className: 'trip-end', iconSize: [24, 24] }) })
+  tripLayers = [
+    ...bandParts.map((b) => b.layer),
+    L.polyline(pts, { ...line, color: '#000', opacity: 0.55, weight: 9 }),
+    L.polyline(pts, { ...line, color: '#0a84ff', weight: 5 }),
+    end(pts[0], 'A'),
+    end(pts.at(-1), 'B'),
+  ]
+  tripLayers.forEach((l) => l.addTo(map))
+  styleBand()
+  map.attributionControl.addAttribution(TRIP_CREDIT)
+}
+
+// Trajet cadré dans la partie visible : à droite du panneau (ordinateur), entre la recherche et la carte du bas (mobile)
+const fitTrip = async () => {
+  await nextTick()
+  if (!map || !trip.result || !isGlobal.value) return
+  touched = true
+  const dLat = (trip.result.radiusKm * 1000) / 111320
+  const b = L.latLngBounds(trip.result.points)
+  const dLon = dLat / Math.cos((b.getCenter().lat * Math.PI) / 180)
+  const bounds = L.latLngBounds([b.getSouth() - dLat, b.getWest() - dLon], [b.getNorth() + dLat, b.getEast() + dLon])
+  const box = mapEl.value.getBoundingClientRect()
+  const bar = mapBox.value?.querySelector('.map-topbar')?.getBoundingClientRect()
+  const card = mapBox.value?.querySelector('.trip-card')?.offsetHeight || 0
+  const pad = desktopQuery.matches ? [[440, 24], [80, 24]] : [[24, (bar ? bar.bottom - box.top : 56) + 16], [68, card + 24]]
+  map.fitBounds(bounds, { paddingTopLeft: pad[0], paddingBottomRight: pad[1], maxZoom: 14, animate: false })
+}
+const setTripHeight = (h) => mapBox.value?.style.setProperty('--trip-h', `${h}px`)
+
+watch(() => [trip.result?.points, trip.result?.radiusKm, mapStore.type], drawTrip)
+watch(() => trip.searchId, () => {
+  zoneDraw?.clear(false)
+  drawMode.value = null
+  showSlider.value = false
+  showListPicker.value = false
+  fitTrip()
+})
+watch(() => trip.listOpen, () => { if (!desktopQuery.matches) fitTrip() })
+watch(() => trip.result, (r) => { if (!r) showListPicker.value = false })
+
+// Fiche ouverte depuis la liste du trajet : à la fermeture, le focus revient sur la même ligne
+let returnFocus = null
+const openFromTrip = (item) => {
+  returnFocus = document.activeElement
+  displayOverlay(item)
+}
+
 const openListPicker = async () => {
   showListPicker.value = true
   if (!favoritesStore.locationsList?.length) await favoritesStore.getList()
@@ -279,7 +374,7 @@ const addZoneToList = async (fav) => {
   try {
     const ids = (mapStore.locations || []).map((l) => l.id)
     const res = await request('POST', `${import.meta.env.VITE_FAVORITES_ENDPOINT}/${fav.id}/locations`, { ids })
-    toast.success(`${res.added} point(s) added to "${fav.name}"`, { position: toast.POSITION.TOP_CENTER, autoClose: 1500, theme: 'dark' })
+    toast.success(`${res.added.toLocaleString('en-US')} spot${res.added === 1 ? '' : 's'} added to “${fav.name}”`, { position: toast.POSITION.TOP_CENTER, autoClose: 1500, theme: 'dark' })
     showListPicker.value = false
   } finally {
     adding.value = false
@@ -348,6 +443,14 @@ const initMap = () => {
   mapEl.value.addEventListener('wheel', markTouched, { passive: true })
   applyDefaultView()
   map.createPane('userPane').style.zIndex = 650
+  const band = map.createPane('tripBandPane').style
+  band.zIndex = 350
+  band.opacity = 0.2
+  map.createPane('tripPane').style.zIndex = 360
+  const ends = map.createPane('tripEndPane').style
+  ends.zIndex = 640
+  ends.pointerEvents = 'none'
+  map.on('zoomend', styleBand)
   zoneDraw = createZoneDraw(map, (zone) => {
     drawMode.value = null
     mapStore.setZone(zone)
@@ -362,6 +465,7 @@ const initMap = () => {
     showCoverageOnHover: false,
   })
   map.addLayer(cluster)
+  drawTrip()
   // recalcule la taille après l'animation d'ouverture du conteneur
   setTimeout(() => {
     if (!map) return
@@ -387,6 +491,8 @@ const destroyMap = () => {
     map = null
   }
   baseLayer = null
+  tripLayers = []
+  bandParts = []
   // markercluster ajoute les points par lots (chunkedLoading) : un lot en attente planterait sur la carte supprimée
   if (cluster) {
     const noop = () => {}
@@ -408,6 +514,7 @@ const syncOpen = () => { mapStore.open = route.path === '/locations' || isDeskPa
 watch(() => route.path, () => {
   syncOpen()
   filterUIStore.setShowContent(false)
+  if (trip.formOpen) trip.close()
 }, { immediate: true })
 desktopQuery.addEventListener?.('change', syncOpen)
 
@@ -451,12 +558,14 @@ const closeSheet = () => {
   overlayOpen.value = false
   itemSelected.value = null
   clearSelection()
+  if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
+  returnFocus = null
 }
 
 // Suppression depuis le menu ⋮ de la fiche : on retire le pin
 const onDeleted = (id) => {
   mapStore.locations = mapStore.locations.filter((loc) => loc.id !== id)
-  mapStore.syncCache()
+  mapStore.syncCache(id, null)
   closeSheet()
 }
 
@@ -465,7 +574,7 @@ onBeforeUnmount(destroyMap)
 
 <template>
   <transition name="map" mode="out-in">
-      <div :class="['map-container', { 'full-height': !isAuthenticated }]" id="map" v-if="mapStore.open">
+      <div ref="mapBox" :class="['map-container', { 'full-height': !isAuthenticated, 'has-trip': isGlobal && trip.result }]" id="map" v-if="mapStore.open">
         <div class="map-leaflet" ref="mapEl"></div>
 
         <!-- Colonne de contrôles translucide (haut droite) -->
@@ -473,12 +582,15 @@ onBeforeUnmount(destroyMap)
           <button class="map-ctrl-btn" :class="{ active: userPos }" @click="locate" title="My position" aria-label="My position">
             <font-awesome-icon :icon="['fas', 'location-arrow']" />
           </button>
+          <button v-if="isGlobal" class="map-ctrl-btn map-ctrl-btn--route" :class="{ active: trip.result || trip.formOpen }" @click="openTrip" title="Search along a route" aria-label="Search along a route">
+            <font-awesome-icon :icon="['fas', 'route']" />
+          </button>
           <!-- Outils de zone et frise des dates : sur ordinateur seulement -->
           <template v-if="isGlobal">
-            <button class="map-ctrl-btn map-ctrl-btn--desk" :class="{ active: drawMode === 'circle' }" @click="startDraw('circle')" title="Circle zone" aria-label="Draw a circle zone">
+            <button class="map-ctrl-btn map-ctrl-btn--desk" :class="{ active: drawMode === 'circle' }" @click="startDraw('circle')" :disabled="!!trip.result" :title="trip.result ? 'Clear the route first' : 'Circle zone'" aria-label="Draw a circle zone">
               <font-awesome-icon :icon="['fas', 'circle-dot']" />
             </button>
-            <button class="map-ctrl-btn map-ctrl-btn--desk" :class="{ active: drawMode === 'polygon' }" @click="startDraw('polygon')" title="Polygon zone" aria-label="Draw a polygon zone">
+            <button class="map-ctrl-btn map-ctrl-btn--desk" :class="{ active: drawMode === 'polygon' }" @click="startDraw('polygon')" :disabled="!!trip.result" :title="trip.result ? 'Clear the route first' : 'Polygon zone'" aria-label="Draw a polygon zone">
               <font-awesome-icon :icon="['fas', 'draw-polygon']" />
             </button>
             <button class="map-ctrl-btn map-ctrl-btn--desk" :class="{ active: showSlider || mapStore.dateFrom || mapStore.dateTo }" @click="showSlider = !showSlider" title="Import date" aria-label="Import date">
@@ -529,14 +641,16 @@ onBeforeUnmount(destroyMap)
 
         <div class="map-list-picker" v-if="showListPicker">
           <div class="map-list-picker__head">
-            <span>Add {{ mapStore.locations?.length }} points to…</span>
-            <button @click="showListPicker = false"><font-awesome-icon :icon="['fa', 'xmark']" /></button>
+            <span>Add {{ mapStore.locations?.length.toLocaleString('en-US') }} spots to…</span>
+            <button @click="showListPicker = false" aria-label="Close"><font-awesome-icon :icon="['fa', 'xmark']" /></button>
           </div>
           <button v-for="fav in favoritesStore.locationsList" :key="fav.id" class="map-list-picker__item" :disabled="adding" @click="addZoneToList(fav)">
             {{ fav.name }} <small v-if="fav.count !== undefined">{{ fav.count }}</small>
           </button>
-          <p v-if="!favoritesStore.locationsList?.length" class="map-list-picker__empty">No list</p>
+          <p v-if="!favoritesStore.locationsList?.length" class="map-list-picker__empty">No list yet. Create one in Lists first.</p>
         </div>
+
+        <RouteSearch v-if="isGlobal && authStore.token" @select="openFromTrip" @add="openListPicker" @height="setTripHeight" />
 
         <DateSlider v-if="isGlobal && showSlider" class="map-date-slider" />
 
@@ -547,7 +661,7 @@ onBeforeUnmount(destroyMap)
         </button>
 
         <!-- Premier passage : on ne charge les points qu'à la demande (évite de bloquer l'ouverture de l'app) -->
-        <div v-if="(isGlobal && !mapStore.spotsRequested) || (mapStore.type === 'shared' && !mapStore.sharedLoaded)" class="map-veil">
+        <div v-if="(isGlobal && !mapStore.spotsRequested && !trip.result) || (mapStore.type === 'shared' && !mapStore.sharedLoaded)" class="map-veil">
           <button class="map-load" @click="isGlobal ? mapStore.requestSpots() : (mapStore.sharedLoaded = true)">
             <font-awesome-icon :icon="['fas', 'map-location-dot']" />
             Load map

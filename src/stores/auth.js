@@ -3,6 +3,7 @@ import { stopDemo } from '@/demo/session';
 import { request } from '@/services/api';
 import { toast } from 'vue3-toastify';
 import router from '../router';
+import { keepClear } from '@/utilities/sessionKeep';
 
 const PROFILE_KEY = 'a2-profile';
 const savedProfile = () => {
@@ -87,6 +88,7 @@ export const useAuthStore = defineStore('auth', {
             this.userProfile = {};
             localStorage.removeItem('authToken');
             localStorage.removeItem(PROFILE_KEY);
+            await keepClear();
             if (!expired) {
                 localStorage.removeItem('a2-pending-visits');
                 // réponses de l'API gardées hors-ligne (listes, fiches avec statuts perso) : effacées avec la session

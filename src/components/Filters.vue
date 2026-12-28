@@ -5,6 +5,7 @@ import { useLocationStore } from '@/stores/location';
 import { useFilterUIStore } from '@/stores/filterUI';
 import { useAuthStore } from '@/stores/auth';
 import { useFilterStore } from '../stores/filter';
+import { useTripStore } from '@/stores/trip';
 
 const props = defineProps({
   idPrefix: {
@@ -21,6 +22,7 @@ const locationStore = useLocationStore();
 const authStore = useAuthStore();
 const filterUIStore = useFilterUIStore();
 const filterStore = useFilterStore();
+const trip = useTripStore();
 
 const isAdmin = computed(() => authStore.userProfile?.isAdmin || false);
 
@@ -148,7 +150,7 @@ const cancelSourcePress = (event) => {
           <label :for="`${idPrefix}${filterKey.charAt(0).toUpperCase() + filterKey.slice(1)}`">
             <p class="filter__item-content-title">
               <span class="filter__name">{{ filterKey.charAt(0).toUpperCase() + filterKey.slice(1) }}</span>
-              <span class="filter__value">{{ filterStore.selectedCount(filterKey) ? `${filterStore.selectedCount(filterKey)} selected` : 'All' }}</span>
+              <span class="filter__value">{{ trip.result && filterKey === 'countries' ? 'Not used for route' : filterStore.selectedCount(filterKey) ? `${filterStore.selectedCount(filterKey)} selected` : 'All' }}</span>
               <span class="close-item">
                 <font-awesome-icon :icon="['fas', 'angle-left']" />
               </span>
@@ -182,7 +184,7 @@ const cancelSourcePress = (event) => {
           </label>
         </div>
         </div>
-        <div class="filter__results d-none" v-if="locationStore.totalLocations !== null">
+        <div class="filter__results d-none" v-if="locationStore.totalLocations !== null && !trip.result">
           {{ Number(locationStore.totalLocations).toLocaleString('en-US') }} spot{{ locationStore.totalLocations !== 1 ? 's' : '' }} match
         </div>
         <button @click="filterStore.clearFilters" class="filter__clear">Reset filters</button>

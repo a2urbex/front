@@ -1,8 +1,11 @@
 import { toRaw, markRaw } from 'vue';
 import { defineStore } from 'pinia';
+import { toast } from 'vue3-toastify';
 
 import { request } from '@/services/api';
 import { useLocationStore } from './location';
+import { useAuthStore } from './auth';
+import { useTripStore } from './trip';
 import { isDemo } from '@/demo/session';
 import { keepGet, keepSet, bigGet, bigSet } from '@/utilities/sessionKeep';
 
@@ -62,13 +65,30 @@ export const useMapStore = defineStore('Map', {
           this.locations = await this.loadFavorite(this.typeId);
         }
 
+        // trajet affiché : ses spots, relus seulement si les filtres ont changé (le cache du pays n'est pas touché)
+        const trip = useTripStore();
+        if (this.type === 'location' && trip.result) {
+          if (trip.loading) return this.locations;
+          if (!force && trip.result.key === JSON.stringify(trip.filters())) this.locations = trip.list;
+          else {
+            try { await trip.refresh(); } catch (e) {
+              if (this.type !== 'location') return this.locations; // une liste a été ouverte entre-temps
+              this.locations = trip.list;
+              toast.error(trip.errorMessage(e), { position: toast.POSITION.TOP_CENTER, autoClose: 2500, theme: 'dark' });
+            }
+          }
+          return this.locations;
+        }
+
         if(this.type === 'location') {
           // jamais toute la base : sans pays (et sans zone), on attend que le pays par défaut soit connu
           if (!filtersSnapshot.countries?.length && !this.zone) { this.needsCountry = true; return this.locations; }
           this.needsCountry = false;
-          const key = JSON.stringify(filtersSnapshot);
+          // le compte fait partie de la clé : jamais les points d'un autre compte. Compte inconnu : pas de copie sur l'appareil
+          const account = useAuthStore().userProfile?.id;
+          const key = JSON.stringify({ account, ...filtersSnapshot });
           // après un rechargement par iOS : les points de la session sont relus depuis l'appareil, sans réseau
-          if (!force && !this.globalCache.list && this.resumed && !isDemo()) {
+          if (!force && !this.globalCache.list && this.resumed && account && !isDemo()) {
             const kept = await bigGet('spots');
             if (kept?.key === key && Array.isArray(kept.list)) this.globalCache = { key, list: markRaw(kept.list) };
           }
@@ -78,8 +98,9 @@ export const useMapStore = defineStore('Map', {
             const list = await this.loadLocation(filtersSnapshot);
             // markRaw : 10 000 points sans proxies réactifs, beaucoup plus léger
             this.globalCache = { key, list: markRaw(list || []) };
-            this.locations = this.globalCache.list;
-            if (!isDemo()) bigSet('spots', { key, list: toRaw(list || []) });
+            // un trajet a pu s'afficher pendant le chargement : ses spots restent à l'écran
+            if (!trip.result) this.locations = this.globalCache.list;
+            if (account && !isDemo()) bigSet('spots', { key, list: toRaw(list || []) });
           }
         }
 
@@ -89,7 +110,15 @@ export const useMapStore = defineStore('Map', {
       }
     },
     // Garde le cache aligné après une modification locale (statut, suppression)
-    syncCache() {
+    // Trajet affiché : seul le spot modifié change dans le cache du pays (updated = null : spot retiré)
+    syncCache(id, updated) {
+      const trip = useTripStore();
+      if (this.type === 'location' && trip.result) {
+        trip.list = markRaw([...this.locations]);
+        const list = this.globalCache.list;
+        if (list) this.globalCache = { ...this.globalCache, list: markRaw(updated ? list.map((l) => (l.id === id ? { ...l, ...updated } : l)) : list.filter((l) => l.id !== id)) };
+        return;
+      }
       if (this.type === 'location' && this.globalCache.key) this.globalCache = { ...this.globalCache, list: markRaw([...this.locations]) };
     },
     requestSpots() {

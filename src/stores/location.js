@@ -114,7 +114,7 @@ export const useLocationStore = defineStore('location', {
     async addLocation(formData) {
       try {
         const data = await request('POST', `${import.meta.env.VITE_LOCATIONS_ENDPOINT}`, formData);
-        this.fetchLocations(1);
+        this.fetchLocations(1, this.selectedFilters);
         toast.success('Added successfully!', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });
         return data;
       } catch (error) {
@@ -127,7 +127,7 @@ export const useLocationStore = defineStore('location', {
       try {
         await request('PUT', `${import.meta.env.VITE_LOCATIONS_ENDPOINT}/${id}`, formData);
         toast.success('Updated successfully!', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });
-        this.fetchLocations(1);
+        this.fetchLocations(1, this.selectedFilters);
       } catch (error) {
         console.error('Error updating location:', error);
       }
@@ -137,7 +137,7 @@ export const useLocationStore = defineStore('location', {
       try {
         await request('DELETE', `${import.meta.env.VITE_LOCATIONS_ENDPOINT}/${id}`);
         toast.success('Deleted successfully!', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });
-        this.fetchLocations(1);
+        this.fetchLocations(1, this.selectedFilters);
       } catch (error) {
         console.error('Error deleting location:', error);
       }

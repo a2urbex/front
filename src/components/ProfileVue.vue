@@ -70,7 +70,8 @@ const handleAction = async (action) => {
         toast.success('Friend removed!', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });
         break;
     }
-    await profileStore.getFriends();
+    // profil privé : le détail affiché dépend de l'amitié
+    await Promise.all([profileStore.getFriends(), profileStore.getProfile(id)]);
   } catch (error) {
     toast.error('Action failed', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });
   }
@@ -144,10 +145,10 @@ const copyLink = () => {
     <header class="pf-head">
       <img v-if="avatarUrl && !avatarBroken" class="pf-head__avatar" :src="avatarUrl" alt="" @error="avatarBroken = true" />
       <span v-else class="pf-head__avatar pf-head__avatar--initials">{{ initials }}</span>
-      <h2 class="pf-head__name">{{ user.username }} <UserRoleBadge :roles="user.roles" /></h2>
+      <h2 class="pf-head__name">{{ user.username }} <UserRoleBadge v-if="!user.restricted" :roles="user.roles" /></h2>
       <p v-if="activity" class="pf-head__activity" :class="{ 'is-online': online }">{{ activity }}<template v-if="user.hideActivity"> · hidden from others</template></p>
       <p v-if="user.about" class="pf-head__about">{{ user.about }}</p>
-      <div class="pf-head__stats">
+      <div v-if="!user.restricted" class="pf-head__stats">
         <div><b>{{ user.urbexCount ?? '–' }}</b><small>Spots</small></div>
         <div><b>{{ user.friendCount ?? '–' }}</b><small>Friends</small></div>
       </div>
@@ -174,7 +175,9 @@ const copyLink = () => {
       <a v-if="user.tiktok" :href="'https://tiktok.com/@' + user.tiktok" target="_blank" rel="noopener" aria-label="TikTok"><font-awesome-icon :icon="['fab', 'tiktok']" /></a>
     </div>
 
-    <section v-if="(!user.isPrivate || isSelf) && visibleImages.length" class="ios-section">
+    <p v-if="user.restricted" class="ios-footer">This profile is private. Only friends can see it.</p>
+
+    <section v-if="visibleImages.length" class="ios-section">
       <h3 class="ios-header">Spots</h3>
       <div class="pf-grid">
         <div v-for="(item, index) in visibleImages" :key="index" class="pf-grid__item" :class="{ 'is-blurred': item.blurred }">

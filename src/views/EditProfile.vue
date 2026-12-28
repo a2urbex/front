@@ -28,6 +28,8 @@ const passwordData = ref({
     confirmPassword: ''
 });
 
+// tant que le profil n'est pas chargé, enregistrer écraserait la bio et rendrait public un profil privé
+const loaded = ref(false);
 const imagePreview = ref(null);
 const username = ref('');
 const bannerPreview = ref(null);
@@ -36,6 +38,7 @@ onMounted(async () => {
     const user = await authStore.getSelf();
     await profileStore.getProfile(user.id);
     const profile = profileStore.viewProfile;
+    if (!profile || profile.restricted) return;
     
     formData.value = {
         about: profile.about || '',
@@ -50,6 +53,7 @@ onMounted(async () => {
     if (profile.image) imagePreview.value = apiImage(profile.image);
     if (profile.banner) bannerPreview.value = apiImage(profile.banner);
     username.value = profile.username || user.username || '';
+    loaded.value = true;
 });
 
 const handleImageChange = (event, type) => {
@@ -78,6 +82,7 @@ const handleImageChange = (event, type) => {
 };
 
 const handleSubmit = async () => {
+    if (!loaded.value) return;
     try {
         // Update profile information
         await editProfileStore.updateProfile(formData.value);
@@ -178,7 +183,7 @@ const handleSubmit = async () => {
                     <span class="ios-switch" :class="{ on: formData.hideActivity }"></span>
                 </button>
             </div>
-            <p class="ios-footer">Only your friends can see a private profile. Hide activity removes "Online" and "Last active" from your profile (admins can still see it).</p>
+            <p class="ios-footer">Only your friends (and admins) can see a private profile. Hide activity removes "Online" and "Last active" from your profile (admins can still see it).</p>
         </section>
 
         <section class="ios-section">
@@ -191,6 +196,6 @@ const handleSubmit = async () => {
             <p class="ios-footer">Leave empty to keep your current password.</p>
         </section>
 
-        <button type="submit" class="ios-primary" :disabled="editProfileStore.loading">{{ editProfileStore.loading ? 'Saving…' : 'Save changes' }}</button>
+        <button type="submit" class="ios-primary" :disabled="!loaded || editProfileStore.loading">{{ editProfileStore.loading ? 'Saving…' : 'Save changes' }}</button>
     </form>
 </template>

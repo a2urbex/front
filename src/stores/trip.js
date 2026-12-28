@@ -24,6 +24,7 @@ export const useTripStore = defineStore('trip', {
   state: () => ({
     formOpen: false,
     listOpen: false,
+    picking: null, // 'from' | 'to' : le prochain appui sur la carte choisit ce point, le formulaire est masqué
     // saisie, gardée pendant la session
     from: null, // { name, lat, lon, mine, at }
     to: null,
@@ -41,12 +42,22 @@ export const useTripStore = defineStore('trip', {
       return { ...filters, showInvalid: map.showInvalid, dateFrom: map.dateFrom, dateTo: map.dateTo };
     },
     open() {
+      this.picking = null;
       if (this.result) Object.assign(this, { from: this.result.from, to: this.result.to, radiusKm: this.result.radiusKm });
       this.formOpen = true;
     },
     close() {
       if (this.loading) this.abort();
+      this.picking = null;
       this.formOpen = false;
+    },
+    pick(f) {
+      if (this.loading) this.abort();
+      this.picking = f;
+    },
+    setPicked(lat, lon, name) {
+      this[this.picking] = { name, lat, lon };
+      this.picking = null;
     },
     abort() {
       const pending = this.loading;

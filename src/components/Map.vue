@@ -279,6 +279,7 @@ let bandParts = []
 const TRIP_CREDIT = 'Route <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Fix the map</a>'
 
 const openTrip = async () => {
+  if (trip.picking) { trip.picking = null; return } // retour au formulaire
   if (drawMode.value) clearZone()
   if (route.path !== '/locations') await router.push('/locations')
   trip.open()
@@ -451,6 +452,11 @@ const initMap = () => {
   ends.zIndex = 640
   ends.pointerEvents = 'none'
   map.on('zoomend', styleBand)
+  map.on('click', (e) => {
+    if (!trip.picking) return
+    const { lat, lng } = e.latlng.wrap()
+    trip.setPicked(lat, lng, 'Point on map')
+  })
   zoneDraw = createZoneDraw(map, (zone) => {
     drawMode.value = null
     mapStore.setZone(zone)
@@ -545,6 +551,8 @@ watch(() => locationStore.selectedFilters, async () => {
 }, { deep: true });
 
 const displayOverlay = (item) => {
+  // choix d'un point du trajet : un spot touché devient ce point
+  if (trip.picking) return trip.setPicked(Number(item.lat), Number(item.lon), item.name || 'Unnamed spot')
   // point partagé (/location/:id) : la page a déjà sa fiche, on la rouvre au lieu d'en empiler une seconde
   if (route.path.startsWith('/location/')) { mapStore.sharedCardOpen = true; return }
   overlayOpen.value = true
@@ -574,7 +582,7 @@ onBeforeUnmount(destroyMap)
 
 <template>
   <transition name="map" mode="out-in">
-      <div ref="mapBox" :class="['map-container', { 'full-height': !isAuthenticated, 'has-trip': isGlobal && trip.result }]" id="map" v-if="mapStore.open">
+      <div ref="mapBox" :class="['map-container', { 'full-height': !isAuthenticated, 'has-trip': isGlobal && trip.result, 'is-picking': trip.picking }]" id="map" v-if="mapStore.open">
         <div class="map-leaflet" ref="mapEl"></div>
 
         <!-- Colonne de contrôles translucide (haut droite) -->
@@ -587,10 +595,10 @@ onBeforeUnmount(destroyMap)
           </button>
           <!-- Outils de zone et frise des dates : sur ordinateur seulement -->
           <template v-if="isGlobal">
-            <button class="map-ctrl-btn map-ctrl-btn--desk" :class="{ active: drawMode === 'circle' }" @click="startDraw('circle')" :disabled="!!trip.result" :title="trip.result ? 'Clear the route first' : 'Circle zone'" aria-label="Draw a circle zone">
+            <button class="map-ctrl-btn map-ctrl-btn--desk" :class="{ active: drawMode === 'circle' }" @click="startDraw('circle')" :disabled="!!(trip.result || trip.picking)" :title="trip.result ? 'Clear the route first' : 'Circle zone'" aria-label="Draw a circle zone">
               <font-awesome-icon :icon="['fas', 'circle-dot']" />
             </button>
-            <button class="map-ctrl-btn map-ctrl-btn--desk" :class="{ active: drawMode === 'polygon' }" @click="startDraw('polygon')" :disabled="!!trip.result" :title="trip.result ? 'Clear the route first' : 'Polygon zone'" aria-label="Draw a polygon zone">
+            <button class="map-ctrl-btn map-ctrl-btn--desk" :class="{ active: drawMode === 'polygon' }" @click="startDraw('polygon')" :disabled="!!(trip.result || trip.picking)" :title="trip.result ? 'Clear the route first' : 'Polygon zone'" aria-label="Draw a polygon zone">
               <font-awesome-icon :icon="['fas', 'draw-polygon']" />
             </button>
             <button class="map-ctrl-btn map-ctrl-btn--desk" :class="{ active: showSlider || mapStore.dateFrom || mapStore.dateTo }" @click="showSlider = !showSlider" title="Import date" aria-label="Import date">
@@ -661,7 +669,7 @@ onBeforeUnmount(destroyMap)
         </button>
 
         <!-- Premier passage : on ne charge les points qu'à la demande (évite de bloquer l'ouverture de l'app) -->
-        <div v-if="(isGlobal && !mapStore.spotsRequested && !trip.result) || (mapStore.type === 'shared' && !mapStore.sharedLoaded)" class="map-veil">
+        <div v-if="(isGlobal && !mapStore.spotsRequested && !trip.result && !trip.picking) || (mapStore.type === 'shared' && !mapStore.sharedLoaded)" class="map-veil">
           <button class="map-load" @click="isGlobal ? mapStore.requestSpots() : (mapStore.sharedLoaded = true)">
             <font-awesome-icon :icon="['fas', 'map-location-dot']" />
             Load map

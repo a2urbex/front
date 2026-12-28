@@ -1261,6 +1261,17 @@ body:not(.has-title) #map .map-ctrls { top: calc(12px + #{$sat}); }
   input::placeholder { color: $label-2 !important; opacity: 1; }
 }
 .trip-wipe { flex: none; width: 44px; height: 44px; border: 0; background: none; color: $label-2; font-size: 15px; cursor: pointer; }
+.trip-pin { margin-right: -8px; color: $primary; font-size: 17px; }
+// Choix d'un point sur la carte : consigne à la place de la barre de recherche
+#map .trip-pick {
+  position: absolute; z-index: 10; top: calc(12px + #{$sat}); left: 12px; right: 68px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding-left: 14px;
+  border-radius: 12px; background: $bg-2; color: $label; font: 400 15px/20px $font-body; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  &:focus { outline: none; }
+  .trip-link { flex: none; padding: 0 14px; font-size: 16px; }
+  @media (min-width: $md) { top: 12px; left: 56px; right: auto; width: 360px; }
+}
+#map.is-picking .leaflet-container, #map.is-picking .leaflet-interactive { cursor: crosshair; }
 .trip-error { margin: 0; padding: 0 16px; color: #ff6961; font: 400 14px/20px $font-body; }
 .trip-empty { margin: 0; padding: 14px 16px; color: $label-2; font: 400 16px/20px $font-body; }
 .trip-option {

@@ -28,3 +28,11 @@ const run = async (mode, fn) => {
 };
 export const bigGet = (key) => run('readonly', (s) => s.get(key)).catch(() => null);
 export const bigSet = (key, value) => run('readwrite', (s) => s.put(value, key)).catch(() => {});
+
+// Déconnexion : rien de la session (vue, points de la carte) ne doit rester pour le compte suivant
+export const keepClear = async () => {
+  try {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith('a2:')) sessionStorage.removeItem(key);
+  } catch {}
+  await run('readwrite', (s) => s.clear()).catch(() => {});
+};

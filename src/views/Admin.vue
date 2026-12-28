@@ -26,7 +26,13 @@ const SECTIONS = [
         ],
     },
     { title: 'Communication', items: [{ to: '/admin/notify', label: 'Send a notification', icon: 'bell' }] },
-    { title: 'Data', items: [{ to: '/admin/backups', label: 'Backups', icon: 'cloud-arrow-down' }] },
+    {
+        title: 'Data',
+        items: [
+            { to: '/admin/backups', label: 'Backups', icon: 'cloud-arrow-down' },
+            { to: '/admin/errors', label: 'App errors', icon: 'triangle-exclamation' },
+        ],
+    },
 ];
 
 onMounted(() => usersStore.getAll().catch(() => {}));

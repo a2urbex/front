@@ -56,12 +56,14 @@ registerRoute(
   })
 );
 
+const imageCache = new CacheFirst({
+  cacheName: IMAGES,
+  plugins: [okOrOpaque, new ExpirationPlugin({ maxEntries: 1500, maxAgeSeconds: 30 * 24 * 3600, purgeOnQuotaError: true })],
+});
+// Photos des spots : d'abord celles enregistrées avec la carte hors ligne de l'exploration (sans expiration)
 registerRoute(
   ({ url, request }) => request.destination === 'image' && url.pathname.startsWith('/img/locations/'),
-  new CacheFirst({
-    cacheName: IMAGES,
-    plugins: [okOrOpaque, new ExpirationPlugin({ maxEntries: 1500, maxAgeSeconds: 30 * 24 * 3600, purgeOnQuotaError: true })],
-  })
+  async (opts) => (await caches.match(opts.url.href, { cacheName: 'a2-offline-tiles' })) || imageCache.handle(opts)
 );
 
 // Tuiles : d'abord la carte hors ligne de l'exploration (cache sans expiration, rempli par la page),

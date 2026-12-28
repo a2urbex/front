@@ -7,6 +7,7 @@ import { createPinia } from 'pinia';
 import { registerSW } from 'virtual:pwa-register';
 import { startDemo } from './demo/session';
 import { applyAccent } from './utilities/accent';
+import { installErrorReporting } from './utilities/errorReport';
 applyAccent();
 
 // Styling
@@ -57,6 +58,8 @@ if (window.location.pathname.replace(/\/+$/, '') === '/demo') {
     startDemo();
     window.location.replace('/locations');
 } else {
-    createApp(App).component('font-awesome-icon', FontAwesomeIcon).directive('swipe-close', swipeClose).use(router).use(createPinia()).mount('#app')
+    const app = createApp(App).component('font-awesome-icon', FontAwesomeIcon).directive('swipe-close', swipeClose).use(router).use(createPinia())
+    installErrorReporting(app)
+    app.mount('#app')
 }
 

@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { applyPending } from '@/utilities/offlineVisits';
 import { request } from '@/services/api';
 import { toast } from 'vue3-toastify';
 
@@ -45,9 +46,9 @@ export const useFavoritesStore = defineStore('Favorites', {
                 const data = await request('GET', `${import.meta.env.VITE_FAVORITES_ENDPOINT}/${id}`);
                 this.locationsListItems = {
                     name: data.name || '',
-                    list: data.list || []
+                    // statuts donnés hors ligne pas encore envoyés : plus récents que la copie de l'API
+                    list: applyPending(data.list || [])
                 };
-                console.log(this.locationsListItems)
             } catch (error) {
                 console.error('Error fetching favorites:', error);
             } finally {

@@ -164,3 +164,15 @@
     opacity: 1;
 }
 .location-add__demo { margin: 0 0 12px; padding: 10px 12px; border-left: 3px solid var(--tint); background: #1a1408; color: #ffb26b; font: 500 12px 'JetBrains Mono', monospace; }
+
+// Doublon possible : spots déjà sur la carte à moins de 100 m, montrés avant l'envoi
+.location-add__dupes {
+  display: grid; gap: 8px; margin: 4px 0 16px; padding: 12px; border-radius: 12px; background: $bg-3;
+  p { margin: 0; color: $label; font: 600 15px $font-body; }
+}
+.location-add__dupe {
+  display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px; min-height: 40px;
+  img, .location-add__dupe-empty { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: $fill; }
+  b { min-width: 0; overflow: hidden; color: $label; font: 400 15px/20px $font-body; white-space: nowrap; text-overflow: ellipsis; }
+  small { color: $label-2; font: 400 13px $font-body; font-variant-numeric: tabular-nums; }
+}

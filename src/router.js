@@ -40,6 +40,7 @@ import AdminNotifyView from '@/views/AdminNotify.vue'
 import AdminImportersView from '@/views/AdminImporters.vue'
 import AdminBackupsView from '@/views/AdminBackups.vue'
 import AdminActivityView from '@/views/AdminActivity.vue'
+import AdminErrorsView from '@/views/AdminErrors.vue'
 import MeView from '@/views/Me.vue'
 import MeAppearanceView from '@/views/MeAppearance.vue'
 import MeNotificationsView from '@/views/MeNotifications.vue'
@@ -115,6 +116,7 @@ const router = createRouter({
     { path: '/admin/importers', component: AdminImportersView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/admin/backups', component: AdminBackupsView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/admin/activity', component: AdminActivityView, meta: { requiresAuth: true, requiresAdmin: true } },
+    { path: '/admin/errors', component: AdminErrorsView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/me', component: MeView, meta: { requiresAuth: true } },
     { path: '/me/notifications', component: MeNotificationsView, meta: { requiresAuth: true } },
     { path: '/me/appearance', component: MeAppearanceView, meta: { requiresAuth: true } },

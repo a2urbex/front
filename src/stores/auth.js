@@ -4,10 +4,16 @@ import { request } from '@/services/api';
 import { toast } from 'vue3-toastify';
 import router from '../router';
 
+const PROFILE_KEY = 'a2-profile';
+const savedProfile = () => {
+    try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; }
+};
+
 export const useAuthStore = defineStore('auth', {
     state: () => ({
         token: localStorage.getItem('authToken') || null,
-        userProfile: {}
+        // profil gardé sur le téléphone : hors réseau, l'app sait encore qui est connecté (statuts terrain, etc.)
+        userProfile: (localStorage.getItem('authToken') && savedProfile()) || {}
     }),
     actions: {
         async login(email, password, keepMeLoggedIn) {
@@ -80,7 +86,9 @@ export const useAuthStore = defineStore('auth', {
             this.token = null;
             this.userProfile = {};
             localStorage.removeItem('authToken');
+            localStorage.removeItem(PROFILE_KEY);
             if (!expired) {
+                localStorage.removeItem('a2-pending-visits');
                 // réponses de l'API gardées hors-ligne (listes, fiches avec statuts perso) : effacées avec la session
                 await window.caches?.delete('a2-lists').catch(() => {});
                 localStorage.removeItem('a2-exploration');
@@ -103,7 +111,9 @@ export const useAuthStore = defineStore('auth', {
         async fetchUserProfile() {
             try {
                 const data = await request('GET', `${import.meta.env.VITE_ACCOUNT_ENDPOINT}`);
+                if (!data) return;
                 this.userProfile = data;
+                try { localStorage.setItem(PROFILE_KEY, JSON.stringify(data)); } catch { /* stockage plein */ }
             } catch (error) {
                 console.error('Failed to fetch user profile:', error);
                 throw error;

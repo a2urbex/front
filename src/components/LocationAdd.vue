@@ -4,6 +4,8 @@ const demo = isDemo();
 import { ref, onMounted } from 'vue';
 import { useLocationStore } from '@/stores/location';
 import { toast } from 'vue3-toastify';
+import { request } from '@/services/api';
+import { formatDistance } from '@/utilities/field';
 
 const props = defineProps({
   isEdit: {
@@ -39,6 +41,8 @@ const locationTypes = [
 ];
 
 const currentStep = ref(1);
+const dupes = ref([]);
+const dupesChecked = ref('');
 const totalSteps = 5;
 
 const emit = defineEmits(['close']);
@@ -116,6 +120,22 @@ const submitForm = async () => {
   if (currentStep.value < totalSteps) {
     nextStep();
     return;
+  }
+
+  // Doublon : un spot visible existe déjà à moins de 100 m. On le montre une fois ; « Add anyway » confirme.
+  if (!props.isEdit && !demo) {
+    const key = `${String(lat.value).trim()},${String(lon.value).trim()}`;
+    if (key !== dupesChecked.value) {
+      dupesChecked.value = key;
+      dupes.value = [];
+      const la = Number(String(lat.value).replace(',', '.')), lo = Number(String(lon.value).replace(',', '.'));
+      if (Number.isFinite(la) && Number.isFinite(lo)) {
+        try {
+          dupes.value = (await request('GET', `${import.meta.env.VITE_LOCATIONS_ENDPOINT}/nearby?lat=${la}&lon=${lo}`, null, { quiet: true, timeout: 6000 })) || [];
+        } catch { /* hors ligne ou erreur : on n'empêche pas l'ajout */ }
+      }
+      if (dupes.value.length) return;
+    }
   }
 
   const formData = new FormData();
@@ -212,6 +232,16 @@ const handleClose = () => {
             <div class="input-line"></div>
             </div>
 
+            <div v-if="dupes.length && currentStep === totalSteps" class="location-add__dupes" role="status">
+            <p>Already on the map nearby</p>
+            <div v-for="d in dupes" :key="d.id" class="location-add__dupe">
+                <img v-if="d.image" :src="d.image" alt="" />
+                <span v-else class="location-add__dupe-empty"></span>
+                <b>{{ d.name }}</b>
+                <small>{{ formatDistance(d.distance) }}</small>
+            </div>
+            </div>
+
             <!-- Navigation buttons -->
             <div class="form-navigation">
             <button type="button" class="st-btn st-btn-outline" @click="prevStep" v-if="currentStep > 1">Previous</button>
@@ -220,7 +250,7 @@ const handleClose = () => {
                 <div class="btn-glow"></div>
             </button>
             <button type="submit" class="st-btn" v-if="currentStep === totalSteps">
-                <span>Submit</span>
+                <span>{{ dupes.length ? 'Add anyway' : 'Submit' }}</span>
                 <div class="btn-glow"></div>
             </button>
             </div>

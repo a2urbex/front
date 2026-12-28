@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { request } from '@/services/api';
-import { downloadTiles, clearOfflineTiles, readMeta, tilesFor, estimateMb } from '@/utilities/offlineTiles';
+import { applyPending } from '@/utilities/offlineVisits';
+import { downloadTiles, clearOfflineTiles, readMeta, tilesFor, photosFor, estimateMb } from '@/utilities/offlineTiles';
 
 const EP = '/exploration';
 const SPOTS_TTL = 2 * 60 * 1000;
@@ -24,7 +25,9 @@ export const useExplorationStore = defineStore('Exploration', {
     offlinePlan: (s) => {
       const layer = localStorage.getItem('mapSatellite') === '1' ? 'satellite' : 'map';
       const count = tilesFor(s.spots).length;
-      return { layer, count, mb: count ? estimateMb(count, layer) : 0 };
+      // photos des spots : ~0,3 Mo chacune en moyenne
+      const photos = photosFor(s.spots).length;
+      return { layer, count, photos, mb: count ? Math.round(estimateMb(count, layer) + photos * 0.3) : 0 };
     },
   },
   actions: {
@@ -74,7 +77,7 @@ export const useExplorationStore = defineStore('Exploration', {
       this.spotsAt = Date.now();
       try {
         const data = await request('GET', `${import.meta.env.VITE_FAVORITES_ENDPOINT}/${id}`);
-        if (this.active?.favoriteId === id) this.spots = data?.list || [];
+        if (this.active?.favoriteId === id) this.spots = applyPending(data?.list || []);
       } catch {
         // hors ligne : on garde les spots déjà connus
       }

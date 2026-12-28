@@ -73,11 +73,17 @@ export async function clearOfflineTiles() {
   await window.caches?.delete(OFFLINE_CACHE).catch(() => {});
 }
 
-// Télécharge les tuiles 3 par 3 (le serveur OSM demande de rester sobre). onProgress(fait, total).
+// Photo principale de chaque spot (servie par l'API sous /img/locations/) : rangée dans le même cache que les tuiles,
+// effacée avec elles à la fin de l'exploration. Réponse opaque (no-cors) : pas besoin d'en-têtes CORS sur les images.
+export const photosFor = (spots) => [...new Set(spots.map((s) => s?.image).filter((u) => typeof u === 'string' && u.includes('/img/locations/')))];
+
+// Télécharge les tuiles 3 par 3 (le serveur OSM demande de rester sobre), puis les photos. onProgress(fait, total).
 export async function downloadTiles({ favoriteId, spots, layer, onProgress, signal }) {
   if (!window.caches) throw new Error('Offline storage is not available in this browser.');
   const tiles = tilesFor(spots);
   if (!tiles.length) throw new Error('No spot with a position in this list.');
+  const photos = photosFor(spots);
+  const total = tiles.length + photos.length;
   await navigator.storage?.persist?.().catch(() => {});
   await window.caches.delete(OFFLINE_CACHE);
   const cache = await window.caches.open(OFFLINE_CACHE);
@@ -96,12 +102,27 @@ export async function downloadTiles({ favoriteId, spots, layer, onProgress, sign
         if (e.name === 'AbortError') throw e;
         failed++;
       }
-      onProgress?.(++done, tiles.length);
+      onProgress?.(++done, total);
     }
   };
   await Promise.all([worker(), worker(), worker()]);
   if (failed > tiles.length / 2) throw new Error('Most map tiles failed to download. Check your connection.');
-  const meta = { favoriteId, layer, count: tiles.length - failed, at: Date.now() };
+  let photosSaved = 0, j = 0;
+  const photoWorker = async () => {
+    while (j < photos.length) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      const url = photos[j++];
+      try {
+        const res = await fetch(url, { mode: 'no-cors', signal });
+        if (res.ok || res.type === 'opaque') { await cache.put(url, res); photosSaved++; }
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+      }
+      onProgress?.(++done, total);
+    }
+  };
+  await Promise.all([photoWorker(), photoWorker(), photoWorker()]);
+  const meta = { favoriteId, layer, count: tiles.length - failed, photos: photosSaved, at: Date.now() };
   localStorage.setItem(META_KEY, JSON.stringify(meta));
   return meta;
 }

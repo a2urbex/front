@@ -16,7 +16,9 @@ const demoCall = async (method, route, body) => {
     }
 };
 
-export function request(method, route, body) {
+// opts.quiet : pas de toast d'erreur (l'appelant gère) ; opts.timeout : abandon après n ms (réseau faible sur le terrain)
+let offlineToastAt = 0;
+export function request(method, route, body, opts = {}) {
     // Connexion / inscription depuis l'accueil pendant une démo : vraie API (le login quitte la démo)
     if (isDemo() && !route.startsWith('/auth')) return demoCall(method, route, body);
     const auth = useAuthStore();
@@ -44,6 +46,8 @@ export function request(method, route, body) {
         params.body = isFormData ? body : JSON.stringify(body);
     }
 
+    if (opts.timeout) params.signal = AbortSignal.timeout(opts.timeout);
+
     return fetch(`${import.meta.env.VITE_API_BASE_URL}${route}`, params)
         .then((res) => {
             if (res.status === 401) {
@@ -59,7 +63,17 @@ export function request(method, route, body) {
             }
         })
         .catch((e) => {
-            toast.error(e.message, { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });
+            if (opts.quiet) throw e;
+            // hors réseau : un seul message clair, pas « Failed to fetch » à chaque requête
+            const network = e instanceof TypeError || e?.name === 'AbortError' || e?.name === 'TimeoutError';
+            if (network) {
+                if (Date.now() - offlineToastAt > 15000) {
+                    offlineToastAt = Date.now();
+                    toast.info(navigator.onLine === false ? "You're offline" : 'No connection to the server', { position: toast.POSITION.TOP_CENTER, autoClose: 2000, theme: 'dark' });
+                }
+            } else {
+                toast.error(e.message, { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });
+            }
             throw e;
         });
 }

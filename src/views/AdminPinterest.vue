@@ -22,7 +22,7 @@ const stats = ref({
 
 // Settings
 const sources = ref([])
-const settings = ref({ cron_enabled: 1, cron_expression: '0 3 * * *', source_id: null })
+const settings = ref({ cron_enabled: 1, source_id: null })
 const savingSettings = ref(false)
 
 // Live terminal log
@@ -68,7 +68,6 @@ async function loadOverview() {
     if (data?.settings) {
       settings.value = {
         cron_enabled: Number(data.settings.cron_enabled) === 1 ? 1 : 0,
-        cron_expression: data.settings.cron_expression ?? '0 3 * * *',
         source_id: data.settings.source_id ?? null,
       }
     }
@@ -214,13 +213,11 @@ async function saveSettings() {
   try {
     const updated = await request('PATCH', `${ADMIN_ENDPOINT}/settings`, {
       cronEnabled: Number(settings.value.cron_enabled) === 1,
-      cronExpression: settings.value.cron_expression,
       sourceId: settings.value.source_id === '' ? null : settings.value.source_id,
     })
     if (updated) {
       settings.value = {
         cron_enabled: Number(updated.cron_enabled) === 1 ? 1 : 0,
-        cron_expression: updated.cron_expression ?? '0 3 * * *',
         source_id: updated.source_id ?? null,
       }
     }
@@ -325,17 +322,12 @@ onUnmounted(closeStream)
 
       <div class="admin-pinterest__settings-grid">
         <label class="admin-pinterest__field admin-pinterest__field--toggle">
-          <span>Scheduled cron</span>
+          <span>Daily import (random time, 7:00-15:00)</span>
           <div class="toggle">
             <input type="checkbox" id="cron-enabled" :checked="settings.cron_enabled === 1"
               @change="settings.cron_enabled = $event.target.checked ? 1 : 0" />
             <label for="cron-enabled">{{ settings.cron_enabled === 1 ? 'Enabled' : 'Disabled' }}</label>
           </div>
-        </label>
-
-        <label class="admin-pinterest__field">
-          <span>Cron expression</span>
-          <input type="text" v-model="settings.cron_expression" placeholder="0 3 * * *" />
         </label>
 
         <label class="admin-pinterest__field">

@@ -472,6 +472,8 @@
   &:hover, &:focus { background: $bg-2 !important; border: 0 !important; box-shadow: none !important; }
   &:active { background: $bg-3 !important; }
 }
+// nombre de spots pas encore chargé : le bouton suit directement les filtres, on garde un espace
+.filter__group + .filter__clear { margin-top: 16px !important; }
 
 // Suggestions pendant la saisie (à la place des filtres, mêmes marges) : villes d'abord, puis recherche par nom
 .filter__suggest { display: grid; gap: 6px; padding-bottom: 16px; }

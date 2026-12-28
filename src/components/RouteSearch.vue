@@ -53,6 +53,27 @@ watch(() => trip.formOpen, async (open) => {
   else dialog.value?.focus();
 }, { immediate: true });
 
+// --- Point choisi sur la carte : le formulaire se masque (saisie gardée), Map.vue reçoit l'appui ---
+const pickBar = ref(null);
+const pickOnMap = (f) => {
+  stopPlaces();
+  setError('');
+  locateId++;
+  locating.value = false;
+  field.value = null;
+  trip.pick(f);
+};
+const onPickKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); trip.picking = null; } };
+watch(() => trip.picking, async (f, old) => {
+  window.removeEventListener('keydown', onPickKey, true);
+  if (f) window.addEventListener('keydown', onPickKey, true);
+  await nextTick();
+  if (f) return pickBar.value?.focus({ preventScroll: true });
+  if (!trip.formOpen) return;
+  if (trip[old]) text.value[old] = trip[old].name;
+  document.querySelector(`#trip-pick-${old}`)?.focus({ preventScroll: true });
+});
+
 const query = computed(() => (field.value ? text.value[field.value].trim() : ''));
 const options = computed(() => {
   if (!field.value || trip[field.value]) return [];
@@ -163,8 +184,8 @@ const fail = (message, f) => { setError(message, f); if (f) inputs[f].value?.foc
 const same = (a, b) => a.lat.toFixed(3) === b.lat.toFixed(3) && a.lon.toFixed(3) === b.lon.toFixed(3);
 const submit = async () => {
   if (trip.loading || locating.value) return;
-  if (!trip.from) return fail('Pick a start from the list.', 'from');
-  if (!trip.to) return fail('Pick a destination from the list.', 'to');
+  if (!trip.from) return fail('Pick a start from the list or the map.', 'from');
+  if (!trip.to) return fail('Pick a destination from the list or the map.', 'to');
   // « My location » gardé d'une recherche précédente : on a pu rouler depuis
   if (trip.from.mine && Date.now() - trip.from.at > POSITION_MAX_AGE && !(await locateMe())) return;
   if (same(trip.from, trip.to)) return fail('Start and destination are the same.', 'to');
@@ -219,7 +240,7 @@ const off = (m) => {
 const typeIcon = (l) => ['fas', (l.categoryIcon || 'fa-map-pin').replace(/^fa-/, '')];
 const broken = ref(new Set());
 const showList = computed(() => count.value > 0 && (desk.value || trip.listOpen));
-const showCard = computed(() => !!trip.result && !(desk.value && trip.formOpen));
+const showCard = computed(() => !!trip.result && !trip.picking && !(desk.value && trip.formOpen));
 const clear = () => { trip.clear(); trip.close(); focusButton(); };
 
 // Hauteur prise en bas de la carte (mobile) : l'attribution et le cadrage du trajet en tiennent compte
@@ -232,6 +253,8 @@ watch(card, (el, old) => {
 
 onMounted(() => { if (card.value) observer.observe(card.value); });
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onPickKey, true);
+  trip.picking = null;
   stopPlaces();
   locateId++;
   observer.disconnect();
@@ -243,6 +266,7 @@ onBeforeUnmount(() => {
   <Teleport to="body" :disabled="desk">
     <section
       v-if="trip.formOpen"
+      v-show="!trip.picking"
       ref="dialog"
       class="trip-form"
       :role="desk ? 'region' : 'dialog'"
@@ -284,6 +308,9 @@ onBeforeUnmount(() => {
               />
               <button v-if="text[f]" type="button" class="trip-wipe" :aria-label="`Clear ${label.toLowerCase()}`" @click="wipe(f)">
                 <font-awesome-icon :icon="['fas', 'xmark']" />
+              </button>
+              <button :id="`trip-pick-${f}`" type="button" class="trip-wipe trip-pin" :aria-label="`Choose ${label.toLowerCase()} on the map`" title="Choose on the map" @click="pickOnMap(f)">
+                <font-awesome-icon :icon="['fas', 'map-location-dot']" />
               </button>
             </div>
           </div>
@@ -338,6 +365,11 @@ onBeforeUnmount(() => {
       </div>
     </section>
   </Teleport>
+
+  <div v-if="trip.picking" ref="pickBar" class="trip-pick" tabindex="-1">
+    <span role="status">Tap the map to set the {{ trip.picking === 'from' ? 'start' : 'destination' }}</span>
+    <button type="button" class="trip-link" @click="trip.picking = null">Cancel</button>
+  </div>
 
   <section v-if="showCard" ref="card" class="trip-card" :class="{ 'is-open': showList }" aria-labelledby="trip-result">
     <div class="trip-card__top">

@@ -52,6 +52,7 @@ OSRM public : usage raisonnable et non commercial, sans garantie. Attribution OS
 - Toucher un spot (ligne ou point) ouvre `LocationCardDisplay` ; à la fermeture, la liste revient à la même position.
 - L'attribution OSM et `fixthemap` passent au-dessus de la carte de résultat sur mobile.
 - Aucun résultat : `Try a larger distance.`, `Try a larger distance or fewer filters.` si des filtres sont actifs, `Try fewer filters.` à 50 km avec des filtres. À 50 km sans filtre, aucun conseil.
+- Bouton carte dans chaque champ : le formulaire se masque, un appui sur la carte (« Point on map ») ou sur un spot (son nom) remplit le champ. `Cancel`, Échap ou le bouton trajet reviennent au formulaire sans rien changer.
 - `Clear` retire le trajet mais garde les villes pour la session. Aussi dans le formulaire (`Clear route`) quand un trajet est affiché.
 - Toucher un champ rempli sélectionne son texte (à essayer sur iPhone) ; bouton d'effacement dans chaque champ ; le champ actif est surligné.
 - `My location` reste proposé quand on tape « my ».

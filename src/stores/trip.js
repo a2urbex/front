@@ -25,7 +25,7 @@ export const useTripStore = defineStore('trip', {
     formOpen: false,
     listOpen: false,
     // saisie, gardée pendant la session
-    from: null, // { name, lat, lon, mine }
+    from: null, // { name, lat, lon, mine, at }
     to: null,
     radiusKm: 5,
     loading: false,
@@ -49,9 +49,15 @@ export const useTripStore = defineStore('trip', {
       this.formOpen = false;
     },
     abort() {
+      const pending = this.loading;
       ctrl?.abort();
       ctrl = null;
       this.loading = false;
+      if (pending) this.catchUp();
+    },
+    // Filtres changés pendant un calcul qui n'a pas abouti : le trajet encore affiché doit les suivre
+    catchUp() {
+      if (this.result) useMapStore().getMapLocations();
     },
     async fetchSpots(from, to, radiusKm) {
       ctrl?.abort();
@@ -91,6 +97,7 @@ export const useTripStore = defineStore('trip', {
         return null;
       } catch (e) {
         this.loading = false;
+        this.catchUp();
         return messageOf(e);
       }
     },
@@ -100,8 +107,8 @@ export const useTripStore = defineStore('trip', {
       return this.fetchSpots(from, to, radiusKm);
     },
     clear() {
+      this.result = null; // avant abort : plus rien à relire
       this.abort();
-      this.result = null;
       this.list = [];
       this.listOpen = false;
       const map = useMapStore();

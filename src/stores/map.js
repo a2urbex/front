@@ -72,6 +72,7 @@ export const useMapStore = defineStore('Map', {
           if (!force && trip.result.key === JSON.stringify(trip.filters())) this.locations = trip.list;
           else {
             try { await trip.refresh(); } catch (e) {
+              if (this.type !== 'location') return this.locations; // une liste a été ouverte entre-temps
               this.locations = trip.list;
               toast.error(trip.errorMessage(e), { position: toast.POSITION.TOP_CENTER, autoClose: 2500, theme: 'dark' });
             }

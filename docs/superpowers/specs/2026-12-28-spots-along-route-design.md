@@ -1,6 +1,6 @@
 # Recherche de spots le long d'un trajet
 
-Statut : maquette à valider, aucun code écrit.
+Statut : maquette validée le 28/12/2026, développé sur `feat/spots-along-route`.
 Maquette : https://claude.ai/artifact/MXiC3QyqEu2o1QJMdAFcwJ
 
 ## Besoin
@@ -29,7 +29,7 @@ Depuis la carte, choisir un départ et une arrivée, régler une distance au sli
 - Droits : même branche que `getLocations`, `statusScope` transmis à `formatLocation`. L'ajout à une liste garde `filterAccessible`.
 - Réponse : tracé, longueur, total, `truncated`, spots avec `offRouteM` et position sur le trajet.
 - Débit : 10 par 10 min et 30 par heure et par compte ; vers OSRM, pour toute l'app, 8 par minute, 1 s d'écart, un à la fois, sinon 503 avec `Retry-After`.
-- Cache de routes en mémoire par compte : 10 min, 200 entrées. Changer le rayon ou un filtre ne rappelle pas OSRM.
+- Cache de routes en mémoire par compte : 10 min après la dernière lecture, 200 entrées. Une panne d'OSRM ne consomme pas la limite du compte. Changer le rayon ou un filtre ne rappelle pas OSRM.
 - Journaux : compte, rayon, longueur, nombre de résultats. Jamais le départ, l'arrivée, l'URL ni l'erreur brute, y compris dans les erreurs SQL de `Db.ts`.
 
 OSRM public : usage raisonnable et non commercial, sans garantie. Attribution OSM/ODbL et lien `fixthemap` sur la carte.

@@ -11,7 +11,7 @@ const trip = useTripStore();
 
 <template>
     <Teleport to="body">
-        <button v-if="!filterUI.showContent && !(mapStore.open && trip.result)" class="view-toggle d-none" @click="mapStore.open = !mapStore.open" :aria-label="mapStore.open ? 'Show as list' : 'Show on map'">
+        <button v-if="!filterUI.showContent && !(mapStore.open && mapStore.type === 'location' && trip.result)" class="view-toggle d-none" @click="mapStore.open = !mapStore.open" :aria-label="mapStore.open ? 'Show as list' : 'Show on map'">
             <font-awesome-icon :icon="['fas', mapStore.open ? 'list-ul' : 'map-location-dot']" />
             {{ mapStore.open ? 'List' : 'Map' }}
         </button>

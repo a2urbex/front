@@ -103,27 +103,29 @@ const next = async (f) => {
   else inputs[f].value?.blur();
 };
 
+const POSITION_MAX_AGE = 2 * 60000;
+// Rend true si la position est trouvée
 const locateMe = async () => {
-  if (locating.value) return;
+  if (locating.value) return false;
   const id = ++locateId;
   locating.value = true;
   setError('');
   const ok = await position.request();
-  if (id !== locateId) return; // champ modifié ou formulaire fermé entre-temps
+  if (id !== locateId) return false; // champ modifié ou formulaire fermé entre-temps
   locating.value = false;
   if (!ok) {
     setError(position.error === 'denied' || position.error === 'insecure'
       ? 'Location is blocked. Allow it in your device settings or enter a start.'
       : "Can't find your location. Try again or enter a start.", 'from');
-    return;
+    return false;
   }
-  trip.from = { name: MINE, mine: true, lat: position.pos[0], lon: position.pos[1] };
+  trip.from = { name: MINE, mine: true, at: Date.now(), lat: position.pos[0], lon: position.pos[1] };
   text.value.from = MINE;
-  next('from');
+  return true;
 };
 
-const pick = (option) => {
-  if (option.mine) return locateMe();
+const pick = async (option) => {
+  if (option.mine) { if (await locateMe()) next('from'); return; }
   const f = field.value;
   trip[f] = { name: option.name, lat: option.center[0], lon: option.center[1] };
   text.value[f] = option.name;
@@ -160,9 +162,11 @@ const onTab = (e) => {
 const fail = (message, f) => { setError(message, f); if (f) inputs[f].value?.focus(); };
 const same = (a, b) => a.lat.toFixed(3) === b.lat.toFixed(3) && a.lon.toFixed(3) === b.lon.toFixed(3);
 const submit = async () => {
-  if (trip.loading) return;
+  if (trip.loading || locating.value) return;
   if (!trip.from) return fail('Pick a start from the list.', 'from');
   if (!trip.to) return fail('Pick a destination from the list.', 'to');
+  // « My location » gardé d'une recherche précédente : on a pu rouler depuis
+  if (trip.from.mine && Date.now() - trip.from.at > POSITION_MAX_AGE && !(await locateMe())) return;
   if (same(trip.from, trip.to)) return fail('Start and destination are the same.', 'to');
   setError('');
   field.value = null;
@@ -323,8 +327,8 @@ onBeforeUnmount(() => {
             <p class="ios-footer">Straight-line distance on each side of the route. All countries on the way are included.</p>
           </div>
           <button type="button" class="ios-primary trip-go" :aria-busy="trip.loading" @click="submit">
-            <span v-if="trip.loading" class="ios-spinner" aria-hidden="true"></span>
-            {{ trip.loading ? 'Finding spots…' : 'Find spots' }}
+            <span v-if="trip.loading || locating" class="ios-spinner" aria-hidden="true"></span>
+            {{ locating ? 'Locating…' : trip.loading ? 'Finding spots…' : 'Find spots' }}
           </button>
         </template>
       </div>

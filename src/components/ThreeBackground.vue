@@ -1,20 +1,27 @@
 <template>
   <div ref="container" class="three-container">
     <div class="glitch-fx"></div>
+    <!-- grain de pellicule + vignettage : en CSS (composité par le GPU), aucun passe de rendu en plus -->
+    <div class="film-grain" ref="grain" aria-hidden="true"></div>
+    <div class="film-vignette" aria-hidden="true"></div>
   </div>
 </template>
 
 <script setup>
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   generateHospitalWallTexture,
-  generateLinoleumTexture,
+  generateCorridorFloorTexture,
+  generateTileGrooveBump,
   generateCeilingTileTexture,
+  generateDoorTexture,
 } from '@/utilities/textureGenerator';
 
 const emit = defineEmits(['ready']);
 const container = ref(null);
+const grain = ref(null);
 
 const isMobile =
   typeof window !== 'undefined' &&
@@ -33,6 +40,10 @@ const CONFIG = {
 
   DUST_COUNT: isMobile ? 110 : 340,
   PIXEL_RATIO: isMobile ? 1.5 : 2,
+  MIN_PIXEL_RATIO: isMobile ? 0.75 : 1,
+  WALL_TEX: isMobile ? 512 : 1024,
+  FLOOR_VARIANTS: isMobile ? 2 : 3,
+  FLOOR_PX_PER_M: isMobile ? 110 : 190,
   SHADOW_SIZE: isMobile ? 512 : 1024,
   FOG_DENSITY: isMobile ? 0.044 : 0.03,
   MAX_LIGHTS: isMobile ? 4 : 9,
@@ -42,6 +53,12 @@ let scene, camera, renderer, clock;
 let animationId;
 let flashlight, flashTarget, flashBase;
 let dust;
+let beam;
+const beamDir = new THREE.Vector3();
+const FORWARD = new THREE.Vector3(0, 0, -1);
+// Qualité adaptative : si l'image ralentit, on baisse la résolution de rendu (jamais l'inverse en cours de route)
+let pixelRatio = 1;
+let frameAcc = 0, frameCount = 0;
 const bays = [];
 const disposables = [];
 const flickerFixtures = [];
@@ -91,11 +108,13 @@ const init = () => {
 
   renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.PIXEL_RATIO));
+  pixelRatio = Math.min(window.devicePixelRatio, CONFIG.PIXEL_RATIO);
+  renderer.setPixelRatio(pixelRatio);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = isMobile ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.value.appendChild(renderer.domElement);
 
   const W = CONFIG.CORRIDOR_W;
@@ -103,33 +122,55 @@ const init = () => {
   const L = CONFIG.BAY_LEN;
   const halfW = W / 2;
 
-  const wallTex = generateHospitalWallTexture();
-  const floorTex = generateLinoleumTexture();
+  const wallTex = generateHospitalWallTexture(CONFIG.WALL_TEX);
   const ceilTex = generateCeilingTileTexture();
 
   wallTex.map.repeat.set(1 / 2.5, 1 / H);
   wallTex.bump.repeat.set(1 / 2.5, 1 / H);
-  floorTex.map.repeat.set(W / 1.2, L / 1.2);
-  floorTex.bump.repeat.set(W / 1.2, L / 1.2);
   ceilTex.map.repeat.set(W / 2.4, L / 2.4);
   ceilTex.bump.repeat.set(W / 2.4, L / 2.4);
-  disposables.push(wallTex.map, wallTex.bump, floorTex.map, floorTex.bump, ceilTex.map, ceilTex.bump);
+  // Sol : chaque variante couvre une travée entière (aucune répétition dedans) ; tirée au hasard et retournée par travée
+  const floorVariants = Array.from({ length: CONFIG.FLOOR_VARIANTS }, () => generateCorridorFloorTexture(W, L, CONFIG.FLOOR_PX_PER_M));
+  const grooveBump = generateTileGrooveBump();
+  grooveBump.repeat.set(W / 1.2, L / 1.2);
+  const doorTex = generateDoorTexture();
+  // couleurs en sRGB : contraste et saturation justes (avant, les textures sortaient délavées)
+  for (const t of [wallTex.map, ceilTex.map]) t.colorSpace = THREE.SRGBColorSpace;
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const floorTexs = floorVariants.flatMap((v) => [v.map, v.rough]);
+  for (const t of [...floorTexs, wallTex.map, ceilTex.map]) t.anisotropy = Math.min(maxAniso, isMobile ? 4 : 8);
+  disposables.push(wallTex.map, wallTex.bump, ...floorTexs, grooveBump, ceilTex.map, ceilTex.bump, doorTex);
+
+  // Reflets discrets (métal, flaques) : environnement pré-filtré une seule fois au démarrage
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.06;
+  disposables.push(envTex);
 
   const wallMat = new THREE.MeshStandardMaterial({
     map: wallTex.map, bumpMap: wallTex.bump, bumpScale: 0.03,
     color: 0xffffff, roughness: 0.95, metalness: 0,
   });
-  const floorMat = new THREE.MeshStandardMaterial({
-    map: floorTex.map, bumpMap: floorTex.bump, bumpScale: 0.02,
-    color: 0xffffff, roughness: 0.7, metalness: 0.02,
-  });
+  const floorMats = floorVariants.map((v) => new THREE.MeshStandardMaterial({
+    map: v.map, bumpMap: grooveBump, bumpScale: 0.015, roughnessMap: v.rough,
+    color: 0xffffff, roughness: 1, metalness: 0,
+  }));
   const ceilMat = new THREE.MeshStandardMaterial({
     map: ceilTex.map, bumpMap: ceilTex.bump, bumpScale: 0.02,
     color: 0xffffff, roughness: 1, metalness: 0,
   });
+  // Dalle de plafond seule (décrochée ou au sol) : la texture du plafond en contient 4 x 4, on n'en montre qu'une
+  const oneTileMap = ceilTex.map.clone();
+  oneTileMap.repeat.set(0.25, 0.25);
+  oneTileMap.offset.set(0.25 * Math.floor(Math.random() * 4), 0.25 * Math.floor(Math.random() * 4));
+  oneTileMap.needsUpdate = true;
+  disposables.push(oneTileMap);
+  const looseTileMat = new THREE.MeshStandardMaterial({ map: oneTileMap, color: 0xd8d2c4, roughness: 1, side: THREE.DoubleSide });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x9a9ea3, roughness: 0.5, metalness: 0.7 });
   const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.6, metalness: 0.5 });
-  const doorMat = new THREE.MeshStandardMaterial({ color: 0xbdb8a8, roughness: 0.8, metalness: 0.05 });
+  const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, color: 0xffffff, roughness: 0.75, metalness: 0.05 });
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x8f8a7e, roughness: 0.85 });
   const rubberBaseMat = new THREE.MeshStandardMaterial({ color: 0x2c2d2f, roughness: 0.9 });
   const mattressMat = new THREE.MeshStandardMaterial({ color: 0xcac4b4, roughness: 1 });
@@ -139,18 +180,19 @@ const init = () => {
   const fluoOnMat = () => new THREE.MeshBasicMaterial({ color: 0xdfefff });
   const fluoOffMat = new THREE.MeshStandardMaterial({ color: 0x26292c, roughness: 0.6, emissive: 0x05070a });
   const exitMat = new THREE.MeshBasicMaterial({ color: 0x25d07a });
-  const glassColdMat = new THREE.MeshBasicMaterial({ color: 0x2f4a63 });
+  const glassColdMat = new THREE.MeshBasicMaterial({ color: 0x16202a }); // nuit dehors : à peine plus clair que les murs
 
   const floorGeo = new THREE.PlaneGeometry(W, L);
   const ceilGeo = new THREE.PlaneGeometry(W, L);
 
-  const hemi = new THREE.HemisphereLight(0x4c5765, 0x15181c, 1.05);
+  // Ambiance basse : la lampe torche et les néons restants font l'essentiel de la lumière
+  const hemi = new THREE.HemisphereLight(0x4c5765, 0x15181c, 0.38);
   scene.add(hemi);
-  const fill = new THREE.DirectionalLight(0x37424e, 0.55);
+  const fill = new THREE.DirectionalLight(0x37424e, 0.3);
   fill.position.set(-4, 10, 4);
   scene.add(fill);
 
-  flashlight = new THREE.SpotLight(0xffe6bd, flashBaseIntensity, 40, 0.5, 0.6, 1.4);
+  flashlight = new THREE.SpotLight(0xffe6bd, flashBaseIntensity, 40, 0.5, 0.85, 1.4);
   flashlight.position.set(0.2, -0.12, 0.1);
   flashlight.castShadow = true;
   flashlight.shadow.mapSize.width = CONFIG.SHADOW_SIZE;
@@ -165,6 +207,58 @@ const init = () => {
   flashBase.position.set(0.18, -0.25, 0.15);
   camera.add(flashlight, flashTarget, flashBase);
   scene.add(camera);
+
+  // Faisceau visible de la lampe dans la poussière : un cône ouvert, additif, qui s'estompe en longueur et sur ses bords
+  const beamLen = 9;
+  const beamGeo = new THREE.ConeGeometry(Math.tan(0.5) * beamLen * 0.75, beamLen, 28, 1, true);
+  beamGeo.translate(0, -beamLen / 2, 0);
+  beamGeo.rotateX(Math.PI / 2); // sommet à l'origine, ouverture vers -z
+  const beamMat = new THREE.ShaderMaterial({
+    uniforms: { uStrength: { value: 0.11 }, uLen: { value: beamLen } },
+    vertexShader: `
+      varying float vDist; varying vec3 vNormalV; varying vec3 vViewPos;
+      void main() {
+        vDist = -position.z;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = mv.xyz;
+        vNormalV = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform float uStrength; uniform float uLen;
+      varying float vDist; varying vec3 vNormalV; varying vec3 vViewPos;
+      void main() {
+        float along = clamp(vDist / uLen, 0.0, 1.0);
+        float fade = pow(1.0 - along, 2.2) * smoothstep(0.0, 0.08, along);
+        float edge = pow(abs(dot(normalize(-vViewPos), vNormalV)), 1.6);
+        gl_FragColor = vec4(vec3(1.0, 0.9, 0.74) * uStrength * fade * edge, 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  beam = new THREE.Mesh(beamGeo, beamMat);
+  beam.position.copy(flashlight.position);
+  beam.frustumCulled = false;
+  camera.add(beam);
+
+  // Occlusion ambiante simulée : dégradé sombre au pied et en haut des murs (coins qui ne reçoivent pas de lumière)
+  const aoCanvas = document.createElement('canvas');
+  aoCanvas.width = 4; aoCanvas.height = 64;
+  const aoCtx = aoCanvas.getContext('2d');
+  const aoGrad = aoCtx.createLinearGradient(0, 0, 0, 64);
+  aoGrad.addColorStop(0, '#fff'); aoGrad.addColorStop(0.35, '#555'); aoGrad.addColorStop(1, '#000');
+  aoCtx.fillStyle = aoGrad; aoCtx.fillRect(0, 0, 4, 64);
+  const aoTex = new THREE.CanvasTexture(aoCanvas);
+  disposables.push(aoTex);
+  const aoMat = new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: aoTex, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+  // largeur en y (le dégradé de la texture suit y : opaque côté +y = côté mur), longueur en x
+  const aoGeo = new THREE.PlaneGeometry(L, 0.45);
+  const aoBasis = (side, up) => {
+    const y = new THREE.Vector3(side, 0, 0);
+    const z = new THREE.Vector3(0, up ? 1 : -1, 0);
+    const x = new THREE.Vector3().crossVectors(y, z);
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  };
+  const aoRot = { floor: [aoBasis(-1, true), aoBasis(1, true)], ceil: [aoBasis(-1, false), aoBasis(1, false)] };
 
   const canAddLight = () => dynamicLights < CONFIG.MAX_LIGHTS;
 
@@ -233,7 +327,7 @@ const init = () => {
       wire.rotation.z = (Math.random() - 0.5) * 0.5;
       group.add(wire);
       if (Math.random() > 0.5) {
-        const drop = new THREE.Mesh(new THREE.PlaneGeometry(CONFIG.TILE, CONFIG.TILE), ceilMat);
+        const drop = new THREE.Mesh(new THREE.PlaneGeometry(CONFIG.TILE, CONFIG.TILE), looseTileMat);
         drop.position.set(cx, H - 0.25, cz + 0.2);
         drop.rotation.set(Math.PI / 2 - 0.6, 0, 0.2);
         group.add(drop);
@@ -462,7 +556,7 @@ const init = () => {
 
   const addFloorDebris = (group) => {
     if (Math.random() > 0.5) {
-      const tile = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.02, 0.55), ceilMat);
+      const tile = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.02, 0.55), looseTileMat);
       tile.position.set((Math.random() - 0.5) * (W - 1), 0.02, (Math.random() - 0.5) * (L - 1));
       tile.rotation.y = Math.random() * Math.PI;
       tile.receiveShadow = true;
@@ -478,10 +572,16 @@ const init = () => {
     }
   };
 
-  const addWindow = (group, side) => {
-    const zPos = (Math.random() - 0.5) * (L - 2);
+  // Fenêtre sur un pan de mur libre : jamais devant une porte (ni son cadre) du même côté
+  const WIN_W = 1.1;
+  const addWindow = (group, side, doorZs) => {
+    const clear = (z) => doorZs.every((dz) => Math.abs(z - dz) > (DOOR_W + WIN_W) / 2 + 0.25);
+    const candidates = [];
+    for (let z = -L / 2 + WIN_W / 2 + 0.3; z <= L / 2 - WIN_W / 2 - 0.3; z += 0.1) if (clear(z)) candidates.push(z);
+    if (!candidates.length) return;
+    const zPos = candidates[Math.floor(Math.random() * candidates.length)];
     const x = side * (halfW - 0.03);
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.3), glassColdMat);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(WIN_W, 1.3), glassColdMat);
     glow.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
     glow.position.set(x, 1.75, zPos);
     group.add(glow);
@@ -490,7 +590,7 @@ const init = () => {
     const fr2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 0.06), frameMat);
     fr2.position.set(x, 1.75, zPos); group.add(fr2);
     if (canAddLight()) {
-      const light = new THREE.PointLight(0x5b79a0, 4, 5, 2);
+      const light = new THREE.PointLight(0x5b79a0, 2.2, 5, 2);
       light.position.set(side * (halfW - 0.9), 1.7, zPos);
       group.add(light);
       dynamicLights++;
@@ -500,19 +600,29 @@ const init = () => {
   const createBay = (index) => {
     const group = new THREE.Group();
 
-    const floor = new THREE.Mesh(floorGeo, floorMat);
+    const floor = new THREE.Mesh(floorGeo, floorMats[Math.floor(Math.random() * floorMats.length)]);
     floor.rotation.x = -Math.PI / 2;
+    if (Math.random() > 0.5) floor.rotation.z = Math.PI; // même variante, sens inverse
     floor.receiveShadow = true;
     group.add(floor);
 
     addCeiling(group);
 
+    const doorsBySide = {};
     for (const side of [-1, 1]) {
+      // pied de mur (sol) et haut de mur (plafond), côté mur le plus sombre
+      for (const [y, q] of [[0.012, aoRot.floor], [H - 0.012, aoRot.ceil]]) {
+        const ao = new THREE.Mesh(aoGeo, aoMat);
+        ao.quaternion.copy(q[side > 0 ? 1 : 0]);
+        ao.position.set(side * (halfW - 0.225), y, 0);
+        group.add(ao);
+      }
       const doorZs = [];
       for (const slot of [-L / 4, L / 4]) {
         if (Math.random() > 0.4) doorZs.push(slot + (Math.random() - 0.5) * 0.4);
       }
 
+      doorsBySide[side] = doorZs;
       const wall = new THREE.Mesh(buildWallGeometry(doorZs, side), wallMat);
       wall.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
       wall.position.set(side * halfW, 0, 0);
@@ -530,7 +640,10 @@ const init = () => {
     addFixtures(group);
     if (Math.random() > 0.7) addExitSign(group);
 
-    if (Math.random() > 0.75) addWindow(group, Math.random() > 0.5 ? 1 : -1);
+    if (Math.random() > 0.75) {
+      const side = Math.random() > 0.5 ? 1 : -1;
+      addWindow(group, side, doorsBySide[side]);
+    }
 
     addProps(group);
     addFloorDebris(group);
@@ -622,6 +735,13 @@ const animate = () => {
   } else {
     flashlight.intensity += (flashBaseIntensity - flashlight.intensity) * 0.3;
   }
+  // le faisceau suit la lampe (direction et baisses de tension)
+  beam.position.copy(flashlight.position);
+  beamDir.subVectors(flashTarget.position, flashlight.position).normalize();
+  beam.quaternion.setFromUnitVectors(FORWARD, beamDir);
+  beam.material.uniforms.uStrength.value = 0.11 * (flashlight.intensity / flashBaseIntensity);
+
+  adaptQuality(dt);
 
   for (const f of flickerFixtures) {
     if (Math.random() > 0.95) {
@@ -658,6 +778,19 @@ const animate = () => {
   renderer.render(scene, camera);
 };
 
+// Toutes les ~90 images : si la moyenne dépasse ~24 ms (moins de 42 i/s), on baisse la résolution d'un cran
+const adaptQuality = (dt) => {
+  frameAcc += dt; frameCount++;
+  if (frameCount < 90) return;
+  const avg = frameAcc / frameCount;
+  frameAcc = 0; frameCount = 0;
+  if (avg > 0.024 && pixelRatio > CONFIG.MIN_PIXEL_RATIO) {
+    pixelRatio = Math.max(CONFIG.MIN_PIXEL_RATIO, pixelRatio - 0.25);
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+};
+
 const onPointerMove = (e) => {
   pointerX = (e.clientX / window.innerWidth) * 2 - 1;
   pointerY = -((e.clientY / window.innerHeight) * 2 - 1);
@@ -682,12 +815,30 @@ const onVisibility = () => {
     animationId = null;
   } else if (animationId === null && renderer) {
     clock.getDelta();
+    frameAcc = 0; frameCount = 0;
     animate();
   }
 };
 
+// Grain : petite tuile de bruit générée une fois, décalée par l'animation CSS
+const makeGrain = () => {
+  if (!grain.value) return;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(128, 128);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.random() * 255;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  grain.value.style.backgroundImage = `url(${c.toDataURL()})`;
+};
+
 onMounted(() => {
   init();
+  makeGrain();
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('mousemove', onPointerMove);
   window.addEventListener('touchmove', onTouchMove, { passive: true });
@@ -730,6 +881,34 @@ onBeforeUnmount(() => {
   z-index: 0;
   overflow: hidden;
   transition: opacity 0.8s ease-in-out;
+}
+
+.film-grain {
+  position: absolute;
+  inset: -50%;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  animation: grain 0.8s steps(5) infinite;
+}
+.film-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-7%, 4%); }
+  40% { transform: translate(5%, -9%); }
+  60% { transform: translate(-3%, 7%); }
+  80% { transform: translate(8%, 2%); }
+  100% { transform: translate(0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .film-grain { animation: none; }
 }
 
 .fade-out {

@@ -54,3 +54,26 @@ export const hasBypass = () => {
 export const setBypass = () => {
   try { localStorage.setItem(BYPASS, '1'); } catch {}
 };
+
+// iOS ignore background_color du manifeste : sans image de lancement, la PWA s'ouvre sur un écran blanc.
+// iOS la lit au moment de « Sur l'écran d'accueil », à la taille exacte de l'écran : on la dessine sur place.
+export const addLaunchImage = () => {
+  if (!isIOS() || isStandalone()) return;
+  const logo = new Image();
+  logo.onload = () => {
+    const dpr = window.devicePixelRatio || 1;
+    const canvas = document.createElement('canvas');
+    canvas.width = screen.width * dpr;
+    canvas.height = screen.height * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const size = 96 * dpr;
+    ctx.drawImage(logo, (canvas.width - size) / 2, (canvas.height - size) / 2, size, size);
+    const link = document.createElement('link');
+    link.rel = 'apple-touch-startup-image';
+    link.href = canvas.toDataURL('image/png');
+    document.head.appendChild(link);
+  };
+  logo.src = '/logox192.png';
+};

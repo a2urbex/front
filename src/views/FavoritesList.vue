@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref, computed } from 'vue';
+import { onMounted, ref, computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import Title from '@/components/Title.vue';
 import FavoritesEditor from '@/components/FavoritesEditor.vue';
@@ -12,6 +12,8 @@ const exploration = useExplorationStore();
 const route = useRoute();
 const isOutings = computed(() => route.query.view === 'outings');
 const isLoading = computed(() => favoritesStore.loading);
+const arriving = ref(false);
+watch(isLoading, (on) => { if (on && !favoritesStore.locationsList?.length) arriving.value = true; });
 const query = ref('');
 const sheetFor = ref(null);
 
@@ -41,11 +43,17 @@ onMounted(async () => {
 
 <template>
     <Title :title="isOutings ? 'Outings' : 'Lists'" />
-    <div class="ios-page lists-page">
+    <div class="ios-page lists-page" :class="{ 'is-arriving': arriving }">
         <label class="ios-search" for="lists-search">
             <font-awesome-icon :icon="['fas', 'magnifying-glass']" />
             <input id="lists-search" v-model="query" type="search" :placeholder="isOutings ? 'Search outings' : 'Search lists'" autocomplete="off" />
         </label>
+
+        <div v-if="isLoading && !favoritesStore.locationsList?.length" class="ios-group" aria-hidden="true">
+            <div v-for="n in 4" :key="n" class="ios-row list-row is-skeleton">
+                <span class="list-row__main"><span class="list-row__icon skeleton"></span><span class="list-row__text"><b class="skeleton"></b><small class="skeleton"></small></span></span>
+            </div>
+        </div>
 
         <section class="ios-section" v-if="running.length">
             <h3 class="ios-header">Exploring now</h3>
@@ -88,9 +96,11 @@ onMounted(async () => {
     </div>
 
     <Teleport to="body">
-        <div v-if="sheetFor" class="ios-sheet-backdrop" @click.self="sheetFor = null">
-            <FavoritesEditor :favorite="sheetFor" @close="sheetFor = null" />
-        </div>
+        <Transition name="sheet">
+            <div v-if="sheetFor" class="ios-sheet-backdrop" @click.self="sheetFor = null">
+                <FavoritesEditor :favorite="sheetFor" @close="sheetFor = null" />
+            </div>
+        </Transition>
     </Teleport>
 </template>
 

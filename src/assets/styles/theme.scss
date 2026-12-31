@@ -159,14 +159,14 @@ $sat: env(safe-area-inset-top, 0px);
 .ios-section { display: grid; gap: 6px; }
 .ios-header { margin: 0; padding: 0 16px; font: 400 13px/18px $font-body; color: $label-2; text-transform: uppercase; letter-spacing: 0.02em; }
 .ios-footer { margin: 0; padding: 0 16px; font-size: 13px; line-height: 18px; color: $label-2; }
-.ios-group { display: block; background: $bg-2; border-radius: 10px; overflow: hidden; }
+.ios-group { display: block; background: $bg-2; border-radius: 16px; overflow: hidden; }
 .ios-row {
   position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 44px;
+  min-height: 50px;
   padding: 0 16px;
   background: none;
   border: 0;
@@ -189,17 +189,21 @@ $sat: env(safe-area-inset-top, 0px);
 .ios-row__select { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .ios-row--link { color: $link; }
 .ios-row--danger { color: $red; justify-content: center; }
+@media (min-width: $md) and (hover: hover) {
+  :is(:is(a, button).ios-row:not(:disabled), .ios-row:has(> .ios-row__select), .list-row):hover { background: $bg-3 !important; }
+  #map .map-ctrls .map-ctrl-btn:not(:disabled):hover { background: rgba(255, 255, 255, 0.08); }
+}
 .ios-icon {
   display: grid; place-items: center; flex: none;
-  width: 28px; height: 28px;
-  color: $label-2; font-size: 18px;
+  width: 30px; height: 30px; border-radius: 8px;
+  background: $fill; color: $label; font-size: 15px;
 }
 .ios-chev { width: 8px; height: 13px; flex: none; fill: $label-3; }
 .ios-badge { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: $red; color: #fff; font: 600 13px/22px $font-body; text-align: center; }
 .ios-switch {
   position: relative; flex: none; width: 51px; height: 31px; border-radius: 16px;
-  background: rgba(120, 120, 128, 0.32); transition: background 0.2s ease;
-  &::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 3px 1px rgba(0,0,0,.06); transition: transform 0.2s ease; }
+  background: rgba(120, 120, 128, 0.32); transition: background var(--motion-base) var(--ease-out);
+  &::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 3px 1px rgba(0,0,0,.06); transition: transform var(--motion-base) var(--ease-out); }
   &.on { background: $green; }
   &.on::after { transform: translateX(20px); }
 }
@@ -214,12 +218,12 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
 // En-tête du profil : identité + chiffres d'explorateur (pas un clone de Réglages)
 .me-hero { display: grid; gap: 18px; padding: 4px 4px 0; }
 .me-hero__id { display: flex; align-items: center; gap: 14px; color: $label; text-decoration: none; }
-.me-hero__avatar { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex: none; }
+.me-hero__avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex: none; }
 .me-hero__avatar--initials { display: grid; place-items: center; background: $bg-3; color: $label; font: 600 24px $font-body; }
 .me-hero__name { display: grid; gap: 2px; min-width: 0; b { font-size: 22px; line-height: 28px; font-weight: 700; } small { font-size: 15px; color: $primary; } }
 .me-hero__stats {
   display: grid; grid-template-columns: repeat(3, 1fr); margin: 0;
-  border-block: 0.5px solid $separator; padding-block: 12px;
+  border-radius: 16px; background: $bg-2; padding-block: 14px;
   div { display: grid; gap: 2px; text-align: center; }
   div + div { box-shadow: inset 0.5px 0 0 $separator; }
   dd { margin: 0; font: 600 22px/28px $font-body; font-variant-numeric: tabular-nums; order: -1; }
@@ -285,11 +289,11 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
 // --- Lignes de liste (Lists / Outings) ---
 .lists-page { gap: 22px; }
 .list-row { padding: 0 !important; gap: 0 !important; }
-.list-row + .list-row::before { left: 60px !important; }
+.list-row + .list-row::before { left: 64px !important; }
 .list-row__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 4px 10px 16px; color: $label; text-decoration: none; }
 .list-row__icon {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px;
-  background: $bg-3; color: $label-2; font-size: 15px;
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px;
+  background: $fill; color: $label-2; font-size: 15px;
   &.is-live { background: color-mix(in srgb, var(--tint) 18%, transparent); color: $primary; }
   &.is-done { background: rgba($green, 0.16); color: $green; }
 }
@@ -307,7 +311,7 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
   p { margin: 0; max-width: 300px; color: $label-2; font: 400 15px/20px $font-body; text-wrap: pretty; }
   .ios-pill { height: 34px; padding: 0 18px; display: inline-flex; align-items: center; text-decoration: none; }
 }
-.empty-state__icon { font-size: 26px; color: $label-3; }
+.empty-state__icon, .friends-empty__icon { box-sizing: border-box !important; width: 64px !important; height: 64px; padding: 19px; border-radius: 20px; background: $bg-2; color: $label-2; }
 
 // --- Menu en feuille (lisible sur iPhone comme sur Android) : icône + libellé alignés à gauche ---
 .ios-sheet-backdrop {
@@ -316,7 +320,7 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
   animation: ui-fade 0.15s ease-out;
 }
 .ios-action-sheet { width: 100%; max-width: 520px; display: grid; gap: 8px; animation: ui-rise 0.2s ease-out; }
-.ios-action-sheet__group { display: grid; padding: 6px 0; border-radius: 18px; overflow: hidden; background: $bg-2; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+.ios-action-sheet__group { display: grid; padding: 6px 0; border-radius: 22px; overflow: hidden; background: $bg-2; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
 .ios-action-sheet__title {
   margin: 0; padding: 10px 20px 12px; font: 600 15px $font-body; color: $label;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
@@ -329,17 +333,17 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
   &.is-danger, &.is-danger svg { color: $red; }
   &:active { background: rgba(255, 255, 255, 0.06); }
 }
-.ios-action-sheet__cancel { justify-content: center; border-radius: 18px; background: $bg-2; color: $label-2; font-weight: 600; }
+.ios-action-sheet__cancel { justify-content: center; border-radius: 22px; background: $bg-2; color: $label-2; font-weight: 600; }
 .ios-action-sheet__share { padding: 4px 16px 12px; max-height: 50vh; overflow-y: auto; }
 @keyframes ui-fade { from { opacity: 0; } }
 @keyframes ui-rise { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ios-sheet-backdrop, .ios-action-sheet, .ui-dialog { animation: none; } }
 
 // --- Boîte de confirmation ---
-.ui-dialog-backdrop { position: fixed; inset: 0; z-index: 1400; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, 0.55); animation: ui-fade 0.15s ease-out; }
+.ui-dialog-backdrop { position: fixed; inset: 0; z-index: 1400; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, 0.55); animation: ui-fade var(--motion-fast) var(--ease-out); }
 .ui-dialog {
   width: min(340px, 100%); display: grid; gap: 8px; padding: 22px 20px 16px; border-radius: 18px; background: $bg-2;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); animation: ui-rise 0.2s ease-out;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); animation: ui-rise var(--motion-base) var(--ease-out);
   h3 { margin: 0; font: 600 18px/24px $font-body; color: $label; }
   p { margin: 0 0 8px; font: 400 15px/20px $font-body; color: $label-2; }
 }
@@ -682,14 +686,11 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
 .Toastify__progress-bar { opacity: 0 !important; height: 2px !important; }
 .Toastify__close-button { display: none !important; }
 // entrée : descend du haut avec un léger rebond ; sortie : remonte en fondu
-.Toastify__toast[class*='-enter--'] { animation-name: a2-toast-in !important; animation-duration: 0.45s !important; animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.15) !important; }
-.Toastify__toast[class*='-exit--'] { animation-name: a2-toast-out !important; animation-duration: 0.25s !important; animation-timing-function: ease-in !important; }
-@keyframes a2-toast-in { from { opacity: 0; transform: translateY(-110%) scale(0.96); } to { opacity: 1; transform: none; } }
-@keyframes a2-toast-out { to { opacity: 0; transform: translateY(-60%) scale(0.96); } }
-@media (prefers-reduced-motion: reduce) {
-  .Toastify__toast[class*='-enter--'], .Toastify__toast[class*='-exit--'] { animation-name: a2-toast-fade !important; }
-}
-@keyframes a2-toast-fade { from { opacity: 0; } }
+.Toastify__toast[class*='-enter--'] { animation-name: a2-toast-in !important; animation-duration: var(--motion-slow) !important; animation-timing-function: var(--ease-pop) !important; }
+.Toastify__toast[class*='-exit--'] { animation-name: a2-toast-out !important; animation-duration: var(--motion-base) !important; animation-timing-function: var(--ease-in) !important; }
+@keyframes a2-toast-in { from { opacity: 0; transform: translateY(-40%) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes a2-toast-out { to { opacity: 0; transform: translateY(-40%) scale(0.96); } }
+.Toastify--animate-icon { animation-duration: var(--motion-slow) !important; }
 
 // Ordinateur : Listes et Amis en grille de cartes qui occupe la largeur (au lieu d'une colonne collée à gauche)
 @media (min-width: $md) {
@@ -737,7 +738,7 @@ $deskPanel: 420px;
     // dans le panneau, on reprend les mises en page mobiles
     .ios-page, .ios-page--cols { max-width: none; margin: 0 !important; padding: 20px 16px 32px !important; grid-template-columns: none; }
     .ios-page--cols > * { grid-column: auto; }
-    :is(.lists-page, .friends-page) .ios-group { display: block; background: $bg-2; border-radius: 10px; overflow: hidden; }
+    :is(.lists-page, .friends-page) .ios-group { display: block; background: $bg-2; border-radius: 16px; overflow: hidden; }
     :is(.lists-page, .friends-page) .ios-group > .ios-row { min-height: 44px; border-radius: 0; background: none; &::before { display: block !important; } }
     :is(.lists-page, .friends-page) > :is(.ios-search, .ios-segmented) { max-width: none; }
     .locations-container { padding: 8px 16px 32px !important; grid-template-columns: 1fr 1fr !important; }
@@ -827,6 +828,7 @@ $deskPanel: 420px;
   position: fixed; z-index: 9; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 300px; margin: 0; padding: 14px 18px; border-radius: 14px;
   background: $bg-2; color: $label-2; font: 400 15px/20px $font-body; text-align: center;
 }
+@media (min-width: $md) { body:not(.guest) .share-note { left: calc(50% + #{$sideHeaderWidth} / 2); } }
 
 // Visiteur non connecté (liens partagés) : la carte prend toute la largeur, sans marge pour une barre latérale absente
 @media (min-width: $md) {
@@ -846,7 +848,7 @@ $deskPanel: 420px;
   &::before {
     content: ''; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: 7px;
     background: #636366; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), inset 0 0 0 0.5px rgba(255, 255, 255, 0.04);
-    transition: transform 0.25s cubic-bezier(0.3, 0.7, 0.3, 1);
+    transition: transform var(--motion-slow) var(--ease-out);
   }
   &.is-right::before { transform: translateX(100%); }
   button {
@@ -854,7 +856,6 @@ $deskPanel: 420px;
     font: 500 13px $font-body; letter-spacing: -0.01em; cursor: pointer; transition: font-weight 0.2s;
     &.on { font-weight: 600; }
   }
-  @media (prefers-reduced-motion: reduce) { &::before { transition: none; } }
 }
 
 // Notes privées sur un point (fiche) : même grammaire que Status
@@ -896,7 +897,7 @@ $deskPanel: 420px;
 
 // Amis : fil d'activité (une colonne, même sur ordinateur)
 .friends-feed { gap: 22px; }
-.friends-page .friends-feed .ios-group { display: block; background: $bg-2; border-radius: 10px; overflow: hidden; }
+.friends-page .friends-feed .ios-group { display: block; background: $bg-2; border-radius: 16px; overflow: hidden; }
 .friends-page .friends-feed .ios-group > .ios-row { min-height: 44px; border-radius: 0; background: none; &::before { display: block !important; } &:hover { background: none; } }
 .friends-page .friends-feed .ios-group > .ios-row + .ios-row::before { left: 64px; }
 .friends-page .friends-feed .ios-group > .ios-row:active:not(:disabled) { background: $bg-3; }
@@ -916,3 +917,20 @@ $deskPanel: 420px;
   background: $bg-3; color: $label-2; font-size: 16px;
 }
 .feed-more { justify-content: center; font-size: 15px; }
+
+// Squelettes : la forme du contenu à venir, à la place des écrans de chargement
+.skeleton {
+  background: linear-gradient(90deg, #161618 25%, #232326 50%, #161618 75%) !important;
+  background-size: 200% 100% !important;
+  border-radius: 4px;
+  animation: skeleton 1.4s linear infinite;
+}
+@keyframes skeleton { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+.list-row.is-skeleton {
+  .list-row__text b, .list-row__text small { display: block; border-radius: 4px; }
+  .list-row__text b { height: 15px; width: 55%; margin: 3px 0; }
+  .list-row__text small { height: 11px; width: 30%; }
+}
+.pf-sk { display: block; width: 120px; height: 13px; border-radius: 4px; }
+.pf-sk--name { width: 170px; height: 22px; margin-top: 6px; }

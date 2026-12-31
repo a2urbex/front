@@ -109,6 +109,7 @@ const confirm = async () => {
     </section>
   </div>
 
+  <Transition name="sheet">
   <div v-if="pending" class="ui-dialog-backdrop" @click.self="close">
     <form class="ui-dialog backups__dialog" role="dialog" aria-labelledby="backup-title" @submit.prevent="confirm">
       <h3 id="backup-title">Download {{ pending.label }}</h3>
@@ -120,6 +121,7 @@ const confirm = async () => {
       </div>
     </form>
   </div>
+  </Transition>
 </template>
 
 <style lang="scss">

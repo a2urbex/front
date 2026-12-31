@@ -160,7 +160,7 @@ onMounted(() => {
       <div class="ios-segmented" role="tablist">
         <button role="tab" :aria-selected="tab === 'friends'" :class="{ on: tab === 'friends' }" @click="tab = 'friends'">Friends</button>
         <button role="tab" :aria-selected="tab === 'received'" :class="{ on: tab === 'received' }" @click="tab = 'received'">
-          Requests<span v-if="received.length" class="ios-badge">{{ received.length }}</span>
+          Requests<span v-if="received.length" :key="received.length" class="ios-badge">{{ received.length }}</span>
         </button>
         <button role="tab" :aria-selected="tab === 'sent'" :class="{ on: tab === 'sent' }" @click="tab = 'sent'">Sent</button>
         <button role="tab" :aria-selected="tab === 'activity'" :class="{ on: tab === 'activity' }" @click="tab = 'activity'">Activity</button>
@@ -262,6 +262,7 @@ onMounted(() => {
   </div>
 
   <Teleport to="body">
+    <Transition name="sheet">
     <div v-if="sheetFor" class="ios-sheet-backdrop" @click.self="closeSheet">
       <div class="ios-action-sheet" role="dialog" :aria-label="`${sheetFor.username} actions`" v-swipe-close="closeSheet">
         <div class="ios-action-sheet__group">
@@ -276,5 +277,6 @@ onMounted(() => {
         <button class="ios-action-sheet__btn ios-action-sheet__cancel" @click="closeSheet">Cancel</button>
       </div>
     </div>
+    </Transition>
   </Teleport>
 </template>

@@ -619,7 +619,7 @@ onBeforeUnmount(destroyMap)
             <font-awesome-icon :icon="['fas', 'magnifying-glass']" />
             <span>{{ filterStore.query || 'City, spot or filters' }}</span>
             <small v-if="mapStore.locations?.length">{{ mapStore.locations.length.toLocaleString('en-US') }}</small>
-            <b v-if="activeFilterCount" class="map-topbar__count" :aria-label="`${activeFilterCount} filters on`">{{ activeFilterCount }}</b>
+            <b v-if="activeFilterCount" :key="activeFilterCount" class="map-topbar__count" :aria-label="`${activeFilterCount} filters on`">{{ activeFilterCount }}</b>
           </button>
         </div>
 
@@ -639,7 +639,7 @@ onBeforeUnmount(destroyMap)
             <button class="zb-btn" :disabled="polyPoints < 3" @click="closePolygon">Done</button>
           </template>
           <template v-else>
-            <span class="zb-count">{{ mapStore.locations?.length || 0 }} pts</span>
+            <span :key="mapStore.locations?.length" class="zb-count">{{ mapStore.locations?.length || 0 }} pts</span>
             <button class="zb-btn zb-btn--main" @click="openListPicker" :disabled="!mapStore.locations?.length">
               <font-awesome-icon :icon="['fas', 'folder-plus']" /> Add to a list
             </button>
@@ -669,12 +669,14 @@ onBeforeUnmount(destroyMap)
         </button>
 
         <!-- Premier passage : on ne charge les points qu'à la demande (évite de bloquer l'ouverture de l'app) -->
+        <transition name="map-veil">
         <div v-if="(isGlobal && !mapStore.spotsRequested && !trip.result && !trip.picking) || (mapStore.type === 'shared' && !mapStore.sharedLoaded)" class="map-veil">
           <button class="map-load" @click="isGlobal ? mapStore.requestSpots() : (mapStore.sharedLoaded = true)">
             <font-awesome-icon :icon="['fas', 'map-location-dot']" />
             Load map
           </button>
         </div>
+        </transition>
 
         <transition name="map-loader">
           <div class="map-loading" v-if="mapStore.loading" role="status">

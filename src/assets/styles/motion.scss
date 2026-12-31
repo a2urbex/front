@@ -1,0 +1,99 @@
+:root {
+  --motion-press: 120ms;
+  --motion-fast: 160ms;
+  --motion-base: 200ms;
+  --motion-slow: 250ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+// 1ms rather than 0: vue3-toastify waits for animationend to remove a toast
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-press: 1ms; --motion-fast: 1ms; --motion-base: 1ms; --motion-slow: 1ms; }
+}
+
+@keyframes motion-pop { from { opacity: 0; transform: scale(0.5); } }
+@keyframes motion-bump { 40% { transform: scale(1.25); } }
+@keyframes motion-rise { from { opacity: 0; transform: translateY(6px); } }
+
+// Zero specificity: any component rule setting transform (centering, hover…) keeps priority
+$press-skip: '.ios-row, .ios-action-sheet__btn, .map-list-picker__item, .filter__place, .ln__note, .err__head, .fs-danger, .bottom-nav__tab';
+:where(button, .ld-action):where(:not(#{$press-skip})) {
+  transition: transform var(--motion-press) var(--ease-out), opacity var(--motion-press) var(--ease-out);
+}
+:where(button:not(:disabled), .ld-action):where(:not(#{$press-skip})):where(:active) { transform: scale(0.96); }
+
+.favorite-modal__trigger.is-favorite svg { animation: motion-bump var(--motion-slow) var(--ease-out); }
+.fav-sheet__check { animation: motion-pop var(--motion-base) var(--ease-pop); }
+
+.field-status__choice, .field-status__grid, .fs-result { animation: motion-rise var(--motion-base) var(--ease-out); }
+.fs-result__emoji { animation: motion-pop var(--motion-slow) var(--ease-pop); }
+
+.ios-badge, .map-topbar__count, .zb-count { animation: motion-bump var(--motion-slow) var(--ease-out); }
+
+@media (min-width: 990px) {
+  .location-card-display.ld.translate-enter-active { transition: transform var(--motion-slow) var(--ease-out), opacity var(--motion-base) var(--ease-out); }
+  .location-card-display.ld.is-closing { animation: ld-out var(--motion-base) var(--ease-in) forwards; pointer-events: none; }
+}
+@keyframes ld-out { to { opacity: 0; transform: translateX(30px); } }
+
+:root { --motion-sheet: 320ms; --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1); }
+@media (prefers-reduced-motion: reduce) { :root { --motion-sheet: 1ms; } }
+
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes alert-in { from { opacity: 0; transform: scale(1.06); } }
+@media (max-width: 990px) { .ios-action-sheet { animation: sheet-in var(--motion-sheet) var(--ease-sheet); } }
+.ui-dialog { animation-name: alert-in; }
+
+.sheet-leave-active { pointer-events: none; transition: opacity var(--motion-base) var(--ease-in);
+  .ios-action-sheet, .ui-dialog { transition: transform var(--motion-base) var(--ease-in); } }
+.sheet-leave-to { opacity: 0;
+  .ios-action-sheet { transform: translateY(40%); }
+  .ui-dialog { transform: scale(0.96); } }
+
+.map-veil-leave-active { pointer-events: none; transition: opacity var(--motion-slow) var(--ease-out); }
+.map-veil-leave-to { opacity: 0; }
+
+.ios-segmented {
+  position: relative; isolation: isolate; --n: 2; --i: 0;
+  &::before {
+    content: ''; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n));
+    border-radius: 7px; background: #636366; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+    transform: translateX(calc(100% * var(--i))); transition: transform var(--motion-slow) var(--ease-out);
+  }
+  &:not(:has(> button.on))::before { opacity: 0; }
+  > button.on { background: transparent !important; box-shadow: none !important; }
+  @for $n from 3 through 5 { &:has(> button:nth-child(#{$n}):last-child) { --n: #{$n}; } }
+  @for $i from 2 through 5 { &:has(> button.on:nth-child(#{$i})) { --i: #{$i - 1}; } }
+}
+
+.ios-row, .ios-action-sheet__btn { transition: background-color var(--motion-slow) var(--ease-out);
+  &:active { transition-duration: 0s; } }
+.ios-chev { transition: transform var(--motion-press) var(--ease-out); }
+.ios-row:active .ios-chev { transform: translateX(3px); }
+.header-desktop__nav-link, .header-desktop__add { transition: background-color var(--motion-fast) var(--ease-out) !important; }
+
+.ios-switch::after { transition: transform var(--motion-base) var(--ease-out), width var(--motion-press) var(--ease-out); }
+:is(button, label):active > .ios-switch::after { width: 32px; }
+:is(button, label):active > .ios-switch.on::after { transform: translateX(15px); }
+
+.bottom-nav__tab { transition: color var(--motion-fast) var(--ease-out); }
+.bottom-nav__tab.on > :is(svg, img), .map-ctrl-btn.active svg { animation: tab-pop var(--motion-slow) var(--ease-out); }
+@keyframes tab-pop { 45% { transform: scale(1.16) translateY(-1px); } }
+
+.map-cluster { animation: cluster-in var(--motion-fast) var(--ease-out); }
+// opacity only: scale also multiplies Leaflet's position transform, so clusters slide across the map
+@keyframes cluster-in { from { opacity: 0; } }
+
+.me-hero__stats dd, .empty-state { animation: motion-rise var(--motion-slow) var(--ease-out); }
+.is-arriving :is(.spot-card:not(.is-skeleton), .list-row:not(.is-skeleton)) {
+  animation: motion-rise var(--motion-slow) var(--ease-out) backwards;
+  @for $i from 2 through 5 { &:nth-child(#{$i}) { animation-delay: #{($i - 1) * 35}ms; } }
+}
+@media (prefers-reduced-motion: reduce) { .is-arriving :is(.spot-card, .list-row) { animation-delay: 0s !important; } }
+
+::selection { background: color-mix(in srgb, var(--tint) 35%, transparent); }
+input, textarea { caret-color: var(--tint); }
+:is(button, .ios-row, .bottom-nav, .ios-header, .spot-card, .title-container) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input[type='search']::-webkit-search-cancel-button { filter: grayscale(1); }

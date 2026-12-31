@@ -55,6 +55,7 @@ const handleClose = () => {
     </button>
     <!-- Menu monté dans <body> : jamais coincé dans le défilement de la fiche -->
     <Teleport to="body">
+        <Transition name="sheet">
         <div v-if="showContainer && !showDeleteConfirm && !showEditPopup" class="ios-sheet-backdrop" @click.self="toggleContainer">
             <div class="ios-action-sheet" role="dialog" aria-label="Spot actions" v-swipe-close="toggleContainer">
                 <div class="ios-action-sheet__group">
@@ -65,7 +66,9 @@ const handleClose = () => {
                 <button class="ios-action-sheet__btn ios-action-sheet__cancel" @click="toggleContainer">Cancel</button>
             </div>
         </div>
+        </Transition>
 
+        <Transition name="sheet">
         <div v-if="showDeleteConfirm" class="ui-dialog-backdrop" @click.self="cancelDelete">
             <div class="ui-dialog" role="alertdialog" aria-labelledby="del-title">
                 <h3 id="del-title">Delete this spot?</h3>
@@ -76,6 +79,7 @@ const handleClose = () => {
                 </div>
             </div>
         </div>
+        </Transition>
 
         <!-- au-dessus de la fiche (z-index 11) : sinon le formulaire s'ouvrait derrière elle -->
         <div v-if="showEditPopup" class="location-add-over"><LocationAdd :isEdit="true" :editData="location" @close="handleClose" /></div>

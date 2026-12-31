@@ -136,9 +136,9 @@ onMounted(async () => {
         </span>
       </router-link>
       <dl class="me-hero__stats">
-        <div><dt>Spots added</dt><dd>{{ stats.spots ?? '–' }}</dd></div>
-        <div><dt>Friends</dt><dd>{{ stats.friends ?? '–' }}</dd></div>
-        <div><dt>Lists</dt><dd>{{ stats.lists ?? '–' }}</dd></div>
+        <div><dt>Spots added</dt><dd :key="stats.spots">{{ stats.spots ?? '–' }}</dd></div>
+        <div><dt>Friends</dt><dd :key="stats.friends">{{ stats.friends ?? '–' }}</dd></div>
+        <div><dt>Lists</dt><dd :key="stats.lists">{{ stats.lists ?? '–' }}</dd></div>
       </dl>
     </header>
 
@@ -196,7 +196,7 @@ onMounted(async () => {
         <router-link v-if="isAdmin" class="ios-row" to="/admin" @click="navSource = 'profile'">
           <span class="ios-icon"><font-awesome-icon :icon="['fas', 'shield-halved']" /></span>
           <span class="ios-row__label">Administration</span>
-          <span v-if="pending" class="ios-badge">{{ pending }}</span>
+          <span v-if="pending" :key="pending" class="ios-badge">{{ pending }}</span>
           <svg class="ios-chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.4 0 0 1.4 5.1 6.5 0 11.6 1.4 13l6.5-6.5Z" /></svg>
         </router-link>
       </div>

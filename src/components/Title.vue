@@ -137,15 +137,15 @@ const goBack = () => {
 .back-button:active { opacity: 0.5; }
 
 /* Grand titre (racines d'onglets) : un seul titre, aligné à gauche, qui rétrécit en place au défilement */
-.title-container.large { grid-template-rows: 0 1fr; height: calc(60px + env(safe-area-inset-top, 0px)) !important; background: #000; box-shadow: none; transition: height .22s ease, background .22s ease, box-shadow .22s ease; }
+.title-container.large { grid-template-rows: 0 1fr; height: calc(60px + env(safe-area-inset-top, 0px)) !important; background: #000; box-shadow: none; transition: height var(--motion-slow) var(--ease-out), background-color var(--motion-slow) var(--ease-out), box-shadow var(--motion-slow) var(--ease-out); }
 .title-container.large h2, .title-container.large .back-spacer { display: none; }
 .title-container.large .large-title {
   grid-column: 1 / -1; grid-row: 2; align-self: end; justify-self: center; width: min(680px, 100%); box-sizing: border-box; margin: 0; padding: 0 8px 6px;
   font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: 0.01em; text-align: left;
-  transform-origin: left bottom; transition: font-size .22s ease, padding .22s ease;
+  transform-origin: 8px bottom; transition: transform var(--motion-slow) var(--ease-out);
 }
 .title-container.large.compact { height: calc(52px + env(safe-area-inset-top, 0px)) !important; background: rgba(18, 18, 20, 0.82); box-shadow: inset 0 -0.5px 0 rgba(84, 84, 88, 0.6); }
-.title-container.large.compact .large-title { font-size: 22px; line-height: 28px; padding-bottom: 12px; }
+.title-container.large.compact .large-title { transform: translateY(-5px) scale(0.65); }
 
 /* Ordinateur : la barre suit la colonne de contenu (680px centrée) au lieu de coller aux bords */
 /* Croix du panneau (ordinateur) : ronde, discrète, à droite de la barre ; sur les grands titres, en haut à droite */
@@ -162,7 +162,7 @@ const goBack = () => {
   .title-container:not(.large) { grid-template-columns: auto minmax(0, 1fr) 0; justify-content: start; gap: 4px; padding-inline: 34px 24px; }
   .title-container:not(.large) .back-spacer:first-child { width: 6px; }
   .title-container:not(.large) h2 { max-width: 100%; text-align: left; font-size: 20px; font-weight: 700; }
-  .title-container.large .large-title { justify-self: start; width: auto; padding-left: 40px; }
+  .title-container.large .large-title { justify-self: start; width: auto; padding-left: 40px; transform-origin: 40px bottom; }
 }
 
 h2 {

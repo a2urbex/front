@@ -5,7 +5,6 @@ import { useMapStore } from '@/stores/map';
 import SpotGrid from '@/components/SpotGrid.vue';
 import LocationCardDisplay from '@/components/LocationCardDisplay.vue';
 import Filters from '@/components/Filters.vue';
-import PreLoader from '../components/PreLoader.vue';
 import MapHeader from '@/components/MapHeader.vue';
 import { useFilterStore } from '@/stores/filter';
 
@@ -59,11 +58,8 @@ onMounted(() => {
   <Filters class="d-none" />
   <MapHeader />
 
-  <transition name="fade" mode="out-in">
-    <PreLoader msg="Locations" v-if="isLoading && locationsList.length === 0" key="preloader" />
-  </transition>
-
-  <div v-if="isEmpty" class="empty-state">
+  <SpotGrid v-if="!locationsList.length && (isLoading || locationStore.totalLocations === null)" :skeleton="8" />
+  <div v-else-if="isEmpty" class="empty-state">
     <font-awesome-icon :icon="['fas', narrowed ? 'sliders' : 'map-pin']" class="empty-state__icon" />
     <template v-if="narrowed">
       <p>No spot matches these filters.</p>

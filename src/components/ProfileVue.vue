@@ -5,7 +5,6 @@ import Title from '@/components/Title.vue';
 import { isDemo } from '@/demo/session';
 import { useProfileStore } from '@/stores/profile';
 import { useRoute } from 'vue-router';
-import PreLoader from '../components/PreLoader.vue';
 import UserRoleBadge from './UserRoleBadge.vue';
 import { toast } from 'vue3-toastify';
 import { useAuthStore } from '@/stores/auth';
@@ -136,11 +135,15 @@ const copyLink = () => {
 
 <template>
   <Title title="Profile" />
-  <transition name="fade" mode="out-in">
-    <PreLoader msg="Profile" v-if="isLoading" key="preloader" />
-  </transition>
+  <div v-if="isLoading && user.id !== id" class="ios-page pf" aria-hidden="true">
+    <header class="pf-head">
+      <span class="pf-head__avatar skeleton"></span>
+      <span class="pf-sk pf-sk--name skeleton"></span>
+      <span class="pf-sk skeleton"></span>
+    </header>
+  </div>
 
-  <div class="ios-page pf">
+  <div v-else class="ios-page pf">
     <!-- En-tête : avatar (initiales en secours), nom, rôle, chiffres -->
     <header class="pf-head">
       <img v-if="avatarUrl && !avatarBroken" class="pf-head__avatar" :src="avatarUrl" alt="" @error="avatarBroken = true" />

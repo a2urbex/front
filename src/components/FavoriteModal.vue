@@ -90,6 +90,7 @@ const submitNewList = async () => {
     </div>
     <!-- Feuille « Save to a list » : s'ouvre tout de suite, les listes arrivent ensuite -->
     <Teleport to="body">
+      <Transition name="sheet">
       <div v-if="isActive" class="ios-sheet-backdrop" @click.self="close">
         <div class="ios-action-sheet fav-sheet" role="dialog" aria-label="Save to a list" v-swipe-close="close">
           <div class="ios-action-sheet__group">
@@ -111,6 +112,7 @@ const submitNewList = async () => {
           <button class="ios-action-sheet__btn ios-action-sheet__cancel" @click="close">Done</button>
         </div>
       </div>
+      </Transition>
     </Teleport>
   </div>
 </template>

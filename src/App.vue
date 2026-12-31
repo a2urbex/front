@@ -139,6 +139,7 @@ const goToUpdate = async () => {
   </div>
 
   <!-- Update Popup -->
+  <Transition name="sheet">
   <div v-if="showUpdatePopup" class="ui-dialog-backdrop" @click.self="showUpdatePopup = false">
     <div class="ui-dialog" role="alertdialog" aria-labelledby="update-title">
       <h3 id="update-title">Update available</h3>
@@ -149,6 +150,7 @@ const goToUpdate = async () => {
       </div>
     </div>
   </div>
+  </Transition>
 
   <!-- <div class="version-info m-none">
     <span>You are using version: {{ versionStore.code_version }}. </span>

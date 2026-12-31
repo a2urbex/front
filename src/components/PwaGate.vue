@@ -1,8 +1,8 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { toast } from 'vue3-toastify';
-import { isStandalone, isMobile, isIOS, inAppBrowser, iosOtherBrowser, installPrompt, promptInstall, hasBypass, setBypass } from '@/utilities/pwa';
+import { isStandalone, isMobile, isIOS, inAppBrowser, iosOtherBrowser, installOpen, installPrompt, promptInstall, hasBypass, setBypass } from '@/utilities/pwa';
 
 const route = useRoute();
 const bypassed = ref(hasBypass());
@@ -17,11 +17,13 @@ const isAuthPage = computed(() => route.path === '/' || route.path.startsWith('/
 const preview = new URLSearchParams(location.search).has('pwa-preview');
 // Mobile hors app installée uniquement ; plus d'exemption admin (les admins sont aussi les utilisateurs terrain),
 // "Already installed?" permet toujours de passer
-const show = computed(() => preview || (isMobile() && !isStandalone() && !bypassed.value && !isAuthPage.value));
-const variant = computed(() => (app ? 'inapp' : ios ? 'ios' : 'android'));
+const show = computed(() => preview || installOpen.value || (isMobile() && !isStandalone() && !bypassed.value && !isAuthPage.value));
+const variant = computed(() => (app ? 'inapp' : ios ? 'ios' : isMobile() ? 'android' : 'desktop'));
 
 const install = async () => {
-  if (await promptInstall()) toast.success('Installed. Open a2urbex from your home screen.', { position: toast.POSITION.TOP_CENTER, theme: 'dark' });
+  if (!(await promptInstall())) return;
+  installOpen.value = false;
+  toast.success(`Installed. Open a2urbex from your ${isMobile() ? 'home screen' : 'apps'}.`, { position: toast.POSITION.TOP_CENTER, theme: 'dark' });
 };
 
 const copyLink = async () => {
@@ -31,6 +33,11 @@ const copyLink = async () => {
   } catch {}
 };
 
+const close = () => { installOpen.value = false; };
+const onKey = (e) => { if (e.key === 'Escape') close(); };
+onMounted(() => window.addEventListener('keydown', onKey));
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+
 const escape = () => {
   setBypass();
   bypassed.value = true;
@@ -38,7 +45,7 @@ const escape = () => {
 </script>
 
 <template>
-  <div class="pwa-gate" v-if="show" role="dialog" aria-modal="true">
+  <div class="pwa-gate" v-if="show" role="dialog" aria-modal="true" aria-label="Install the app" @click.self="close">
     <div class="pwa-gate__panel">
       <div class="pwa-gate__head"><img class="pwa-gate__icon" src="/logox192.png" alt="" /><span>a2urbex</span></div>
 
@@ -64,7 +71,7 @@ const escape = () => {
           <li>
             <span class="pwa-gate__num">1</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5" /><path d="M5 11v9h14v-9" /></svg>
-            <span class="pwa-gate__step">Tap <b>Share</b> in Safari.</span>
+            <span class="pwa-gate__step">Tap <b>Share</b> in Safari. No Share button? Tap <b>•••</b> first.</span>
           </li>
           <li>
             <span class="pwa-gate__num">2</span>
@@ -80,6 +87,16 @@ const escape = () => {
         <p class="pwa-gate__note">You'll need to log in once more in the installed app.</p>
       </template>
 
+      <template v-else-if="variant === 'desktop'">
+        <h2 class="pwa-gate__title">Install the app</h2>
+        <p class="pwa-gate__text">On your phone, open <b>a2urbex.com</b>, then:</p>
+        <ul class="pwa-gate__steps">
+          <li><span class="pwa-gate__step"><b>iPhone</b> · In Safari, tap Share, then Add to Home Screen.</span></li>
+          <li><span class="pwa-gate__step"><b>Android</b> · In Chrome, tap ⋮, then Install app.</span></li>
+        </ul>
+        <button v-if="installPrompt" class="pwa-gate__btn" @click="install">Install on this computer</button>
+      </template>
+
       <template v-else>
         <h2 class="pwa-gate__title">Install the app</h2>
         <p class="pwa-gate__text">Map and field mode only work from the installed app.</p>
@@ -90,7 +107,8 @@ const escape = () => {
         </ol>
       </template>
 
-      <button class="pwa-gate__escape" @click="escape">Already installed?</button>
+      <button v-if="installOpen" class="pwa-gate__escape" @click="close">Close</button>
+      <button v-else class="pwa-gate__escape" @click="escape">Already installed?</button>
     </div>
 
     <div v-if="variant === 'ios'" class="pwa-gate__arrow" :class="{ 'is-ipad': ipad }" aria-hidden="true">
@@ -114,6 +132,7 @@ const escape = () => {
     background: $bg-2; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
     animation: pwa-rise 0.25s ease-out;
   }
+  @media (min-width: $md) { align-items: center; padding-bottom: 16px; }
   &__head { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; color: $label-2; font: 600 13px $font-body; }
   &__icon { width: 32px; height: 32px; border-radius: 8px; background: $bg-3; }
   &__title { margin: 0 0 6px; font: 700 22px/28px $font-display; letter-spacing: -0.01em; color: $label; text-transform: none; }

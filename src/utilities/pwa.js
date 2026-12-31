@@ -38,6 +38,9 @@ window.addEventListener('appinstalled', () => {
   installPrompt.value = null;
 });
 
+// Explications d'installation ouvertes depuis le profil (voir PwaGate)
+export const installOpen = ref(false);
+
 export const promptInstall = async () => {
   const e = installPrompt.value;
   if (!e) return false;

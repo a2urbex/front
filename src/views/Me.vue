@@ -14,6 +14,7 @@ import { useVersionStore } from '@/stores/version';
 import { useExplorationStore } from '@/stores/exploration';
 import { enablePush, disablePush, pushSupported, resetPush } from '@/services/push';
 import { isDemo } from '@/demo/session';
+import { installOpen, isStandalone } from '@/utilities/pwa';
 import { getAccent } from '@/utilities/accent';
 
 // Onglet Profil : remplace le menu latéral, App Settings et le hub admin
@@ -24,6 +25,7 @@ const updateNow = async () => { updating.value = true; await forceAppUpdate(); }
 const exploration = useExplorationStore();
 const usersStore = useUsersStore();
 const demo = isDemo();
+const canInstall = !demo && !isStandalone();
 const TOAST = { position: toast.POSITION.TOP_CENTER, theme: 'dark' };
 
 const me = computed(() => authStore.userProfile || {});
@@ -212,6 +214,11 @@ onMounted(async () => {
 
     <section class="ios-section">
       <div class="ios-group">
+        <button v-if="canInstall" class="ios-row" @click="installOpen = true">
+          <span class="ios-icon"><font-awesome-icon :icon="['fas', 'mobile-button']" /></span>
+          <span class="ios-row__label">Install app</span>
+          <svg class="ios-chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.4 0 0 1.4 5.1 6.5 0 11.6 1.4 13l6.5-6.5Z" /></svg>
+        </button>
         <div class="ios-row">
           <span class="ios-row__label">Version</span>
           <span class="ios-row__value">{{ versionStore.code_version }}</span>

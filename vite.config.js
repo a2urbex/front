@@ -62,6 +62,10 @@ export default defineConfig({
       }
    })
   ],
+  // VITE_API_BASE_URL=/api en local : marche par localhost comme par l'adresse du réseau, même si elle change
+  server: {
+    proxy: { '/api': { target: 'http://localhost:3000', rewrite: (path) => path.replace(/^\/api/, '') } },
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

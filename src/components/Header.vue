@@ -18,13 +18,7 @@ const handleAddLocation = () => {
 
 onMounted(async () => {
   await versionStore.getVersion();
-  if (isLoggedIn.value) {
-    try {
-      await authStore.fetchUserProfile();
-    } catch (error) {
-      authStore.logout();
-    }
-  }
+  if (isLoggedIn.value) await authStore.fetchUserProfile().catch(() => {});
 });
 </script>
 

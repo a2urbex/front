@@ -14,7 +14,6 @@ import { formatDistance } from '@/utilities/field';
 
 
 import SpotGrid from '@/components/SpotGrid.vue';
-import PreLoader from '../components/PreLoader.vue';
 import MapHeader from '@/components/MapHeader.vue';
 import { useSpotSheet } from '@/utilities/spotSheet';
 import { crossfade } from '@/utilities/pageNav';
@@ -60,7 +59,28 @@ onMounted(async () => {
         return;
     }
     if (id) await favoritesStore.getFavorites(id);
+    if (left) return;
     mapStore.setType('favorite', id);
+    timer = setInterval(silent, POLL_MS);
+});
+
+// Liste à plusieurs : relue au retour dans l'app et toutes les minutes, pour que chacun voie les mêmes points
+const POLL_MS = 60000;
+let timer = null;
+let left = false;
+const listError = computed(() => favoritesStore.locationsListItems.error);
+const refresh = async (opts) => {
+    const id = route.params.id;
+    await favoritesStore.getFavorites(id, opts);
+    const items = favoritesStore.locationsListItems;
+    if (!left && items.id === id && !items.error) mapStore.syncFavorite(id, items.list);
+};
+const silent = () => { if (loggedIn.value && !document.hidden && navigator.onLine !== false && !listError.value) refresh({ quiet: true, fresh: true }); };
+document.addEventListener('visibilitychange', silent);
+onBeforeUnmount(() => {
+    left = true;
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', silent);
 });
 
 const exploration = useExplorationStore();
@@ -76,12 +96,12 @@ const otherRunning = computed(() => !!exploration.active && !isExploring.value);
 watch(() => favoritesStore.locationsListItems, (l) => {
     listStatus.value = l?.status || 'upcoming';
 }, { immediate: true });
+watch(isExploring, (now, before) => { if (before && !now) listStatus.value = 'finished'; });
 
 const toggleExploration = async () => {
     if (otherRunning.value) return;
     if (isExploring.value) {
         await exploration.end();
-        listStatus.value = 'finished';
     } else {
         // Localisation obligatoire : le tap déclenche le prompt si elle n'est pas encore autorisée
         if (starting.value) return;
@@ -113,12 +133,12 @@ const planRoute = async () => {
 };
 const legs = computed(() => (route_.value ? googleLegs(route_.value.order) : []));
 const openWaze = () => openMapApp(wazeUrl(route_.value.order[0]));
-watch(listItems, () => { route_.value = null; });
+watch(() => listItems.value.map((s) => s.id).sort().join(), () => { route_.value = null; });
 
 // Carte hors ligne de l'exploration en cours
 const offPct = computed(() => (exploration.offline.total ? Math.round((exploration.offline.done / exploration.offline.total) * 100) : 0));
 
-const listName = computed(() => favoritesStore.locationsListItems.name || 'No List Name');
+const listName = computed(() => favoritesStore.locationsListItems.name || (listError.value === 'missing' ? 'List unavailable' : 'List'));
 </script>
 
 <template>
@@ -175,11 +195,14 @@ const listName = computed(() => favoritesStore.locationsListItems.name || 'No Li
         </div>
     </div>
 
-    <transition name="fade" mode="out-in">
-        <PreLoader msg="List" v-if="isLoading" key="preloader" /> 
-    </transition>
-
-    <div v-if="!isLoading && !locationsListItems.length" class="empty-state">
+    <SpotGrid v-if="isLoading && !locationsListItems.length" class="favorites-containers" :skeleton="6" />
+    <div v-else-if="!isLoading && listError" class="empty-state">
+        <font-awesome-icon :icon="['fas', listError === 'missing' ? 'lock' : 'triangle-exclamation']" class="empty-state__icon" />
+        <p>{{ listError === 'missing' ? "This list is private, or it doesn't exist anymore." : "Couldn't load this list." }}</p>
+        <router-link v-if="listError === 'missing'" to="/favorites" class="ios-pill ios-pill--tint">See my lists</router-link>
+        <button v-else class="ios-pill ios-pill--tint" @click="refresh()">Try again</button>
+    </div>
+    <div v-else-if="!locationsListItems.length" class="empty-state">
         <font-awesome-icon :icon="['fas', 'heart']" class="empty-state__icon" />
         <p>This list is empty. Open a spot and tap Save to add it here.</p>
         <router-link to="/locations" class="ios-pill ios-pill--tint" @click="mapStore.open = true">Browse the map</router-link>

@@ -6,3 +6,4 @@ export const remember = (key, value) => {
   store.set(key, value);
   return value;
 };
+export const forget = (key) => store.delete(key);

@@ -9,6 +9,8 @@ import { useTripStore } from './trip';
 import { isDemo } from '@/demo/session';
 import { keepGet, keepSet, bigGet, bigSet } from '@/utilities/sessionKeep';
 
+let wanted = null;
+
 export const useMapStore = defineStore('Map', {
   state: () => ({
     open: false,
@@ -62,7 +64,11 @@ export const useMapStore = defineStore('Map', {
 
         if(this.type === 'favorite') {
           if(isSamePage) return this.locations;
-          this.locations = await this.loadFavorite(this.typeId);
+          const id = this.typeId;
+          const list = await this.loadFavorite(id);
+          // échec, ou autre liste ouverte entre-temps : les points affichés restent
+          if (!list || this.type !== 'favorite' || this.typeId !== id) return this.locations;
+          this.locations = list;
         }
 
         // trajet affiché : ses spots, relus seulement si les filtres ont changé (le cache du pays n'est pas touché)
@@ -95,12 +101,15 @@ export const useMapStore = defineStore('Map', {
           if (!force && this.globalCache.key === key && this.globalCache.list) {
             this.locations = this.globalCache.list;
           } else {
+            wanted = key;
             const list = await this.loadLocation(filtersSnapshot);
+            // un échec n'est jamais gardé en mémoire : la carte resterait vide jusqu'au prochain changement de filtre
+            if (!list || wanted !== key) return this.locations;
             // markRaw : 10 000 points sans proxies réactifs, beaucoup plus léger
-            this.globalCache = { key, list: markRaw(list || []) };
+            this.globalCache = { key, list: markRaw(list) };
             // un trajet a pu s'afficher pendant le chargement : ses spots restent à l'écran
-            if (!trip.result) this.locations = this.globalCache.list;
-            if (account && !isDemo()) bigSet('spots', { key, list: toRaw(list || []) });
+            if (!trip.result && this.type === 'location') this.locations = this.globalCache.list;
+            if (account && !isDemo()) bigSet('spots', { key, list: toRaw(list) });
           }
         }
 
@@ -120,6 +129,12 @@ export const useMapStore = defineStore('Map', {
         return;
       }
       if (this.type === 'location' && this.globalCache.key) this.globalCache = { ...this.globalCache, list: markRaw([...this.locations]) };
+    },
+    // Liste relue : la carte affiche exactement les mêmes points, sans se redessiner si rien n'a changé
+    syncFavorite(id, list) {
+      if (this.type !== 'favorite' || this.typeId !== id) return;
+      if (this.showInvalid) return this.open && this.getMapLocations(true);
+      if (JSON.stringify(this.locations) !== JSON.stringify(list)) this.locations = [...list];
     },
     applyStatus(updated) {
       const hide = updated.status === 'invalid' && !this.showInvalid;

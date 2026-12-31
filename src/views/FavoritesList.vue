@@ -36,9 +36,8 @@ const subtitle = (f) => {
     return parts.join(' · ');
 };
 
-onMounted(async () => {
-    await favoritesStore.getList();
-});
+const load = () => favoritesStore.getList().catch(() => {});
+onMounted(load);
 </script>
 
 <template>
@@ -86,7 +85,12 @@ onMounted(async () => {
             <p class="ios-footer" v-if="!isOutings">Open a list and tap Start exploration to head out with it.</p>
         </section>
 
-        <div v-if="!isLoading && !running.length && !others.length" class="empty-state">
+        <div v-if="!isLoading && favoritesStore.failed && !all.length && !query" class="empty-state">
+            <font-awesome-icon :icon="['fas', 'triangle-exclamation']" class="empty-state__icon" />
+            <p>Couldn't load your lists.</p>
+            <button class="ios-pill ios-pill--tint" @click="load">Try again</button>
+        </div>
+        <div v-else-if="!isLoading && !running.length && !others.length" class="empty-state">
             <font-awesome-icon v-if="!query" :icon="['fas', isOutings ? 'compass' : 'heart']" class="empty-state__icon" />
             <p v-if="query">No list matches "{{ query }}".</p>
             <p v-else-if="isOutings">No outing yet. Open a list and tap Start exploration to head out with it.</p>

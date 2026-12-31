@@ -51,14 +51,24 @@ self.addEventListener("message", (event) => {
 });
 
 
+const lists = new NetworkFirst({
+  cacheName: 'a2-lists',
+  networkTimeoutSeconds: 6,
+  plugins: [okOnly, new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 14 * 24 * 3600 })],
+});
 // Liste active + fiches : réseau d'abord, cache si hors-ligne
 registerRoute(
   ({ url, request }) => request.method === 'GET' && /\/(favorite|location)\/[0-9a-z]{24,}/.test(url.pathname),
-  new NetworkFirst({
-    cacheName: 'a2-lists',
-    networkTimeoutSeconds: 6,
-    plugins: [okOnly, new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 14 * 24 * 3600 })],
-  })
+  async (opts) => {
+    if (opts.request.cache !== 'reload') return lists.handle(opts);
+    // rafraîchissement demandé : un échec doit se voir, pas être masqué par l'ancienne copie
+    const response = await fetch(opts.request);
+    if (response.ok) {
+      const copy = response.clone();
+      opts.event.waitUntil(caches.open('a2-lists').then((c) => c.put(opts.request, copy)));
+    }
+    return response;
+  }
 );
 
 const imageCache = new CacheFirst({

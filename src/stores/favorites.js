@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { applyPending } from '@/utilities/offlineVisits';
+import { cached, forget, remember } from '@/utilities/sessionCache';
 import { request } from '@/services/api';
 import { toast } from 'vue3-toastify';
 
@@ -13,6 +14,7 @@ export const useFavoritesStore = defineStore('Favorites', {
         },
         favoriteList: [],
         loading: false,
+        failed: false,
         friends : []
     }),
     actions: {
@@ -30,26 +32,40 @@ export const useFavoritesStore = defineStore('Favorites', {
 
         async getList() {
             this.loading = true; 
+            this.failed = false;
             try {
                 const data = await request('GET', `${import.meta.env.VITE_FAVORITES_ENDPOINT}`);
                 this.locationsList = data || [];
             } catch (error) {
+                this.failed = true;
                 throw error;
             } finally {
                 this.loading = false;
             }
         },
 
-        async getFavorites(id) {
-            this.loading = true;
+        // Liste déjà ouverte pendant la session : affichée tout de suite (retour sans rechargement), puis rafraîchie
+        async getFavorites(id, opts = {}) {
+            const hit = cached(`favorite:${id}`);
+            if (this.locationsListItems.id !== id || !hit) this.locationsListItems = hit || { id, name: '', list: [] };
+            this.loading = !hit;
             try {
-                const data = await request('GET', `${import.meta.env.VITE_FAVORITES_ENDPOINT}/${id}`);
-                this.locationsListItems = {
+                const data = await request('GET', `${import.meta.env.VITE_FAVORITES_ENDPOINT}/${id}`, undefined, opts);
+                const next = {
+                    id,
                     name: data.name || '',
+                    status: data.status,
                     // statuts donnés hors ligne pas encore envoyés : plus récents que la copie de l'API
                     list: applyPending(data.list || [])
                 };
+                if (hit && JSON.stringify(hit) === JSON.stringify(next)) return;
+                remember(`favorite:${id}`, next);
+                if (this.locationsListItems.id === id) this.locationsListItems = next;
             } catch (error) {
+                // hors ligne, la même liste déjà chargée reste affichée
+                const missing = [403, 404].includes(error?.status);
+                if (missing) forget(`favorite:${id}`);
+                if (this.locationsListItems.id === id && (missing || !hit)) this.locationsListItems = { id, name: '', list: [], error: missing ? 'missing' : 'failed' };
                 console.error('Error fetching favorites:', error);
             } finally {
                 this.loading = false;

@@ -100,7 +100,7 @@ const confirm = async () => {
       <h3 class="ios-header">Nightly</h3>
       <div class="ios-group" v-if="backups.length">
         <button v-for="b in backups" :key="b.name" class="ios-row ios-row--inset" @click="askStored(b)">
-          <span class="ios-row__label">{{ formatDate(b.date) }}</span>
+          <span class="ios-row__label">{{ b.images ? 'Images' : 'Database' }} · {{ formatDate(b.date) }}</span>
           <span class="ios-row__value">{{ formatSize(b.size) }}</span>
           <font-awesome-icon class="backups__dl" :icon="['fas', 'download']" />
         </button>

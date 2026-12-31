@@ -40,6 +40,7 @@ import AdminPinterestView from '@/views/AdminPinterest.vue'
 import AdminNotifyView from '@/views/AdminNotify.vue'
 import AdminImportersView from '@/views/AdminImporters.vue'
 import AdminBackupsView from '@/views/AdminBackups.vue'
+import AdminImagesView from '@/views/AdminImages.vue'
 import AdminActivityView from '@/views/AdminActivity.vue'
 import AdminErrorsView from '@/views/AdminErrors.vue'
 import MeView from '@/views/Me.vue'
@@ -114,6 +115,7 @@ const router = createRouter({
     { path: '/admin/notify', component: AdminNotifyView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/admin/importers', component: AdminImportersView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/admin/backups', component: AdminBackupsView, meta: { requiresAuth: true, requiresAdmin: true } },
+    { path: '/admin/images', component: AdminImagesView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/admin/activity', component: AdminActivityView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/admin/errors', component: AdminErrorsView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/me', component: MeView, meta: { requiresAuth: true } },

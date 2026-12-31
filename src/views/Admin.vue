@@ -30,6 +30,7 @@ const SECTIONS = [
         title: 'Data',
         items: [
             { to: '/admin/backups', label: 'Backups', icon: 'cloud-arrow-down' },
+            { to: '/admin/images', label: 'Images', icon: 'image', hint: 'Storage, optimization' },
             { to: '/admin/errors', label: 'App errors', icon: 'triangle-exclamation' },
         ],
     },

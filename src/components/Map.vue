@@ -110,7 +110,7 @@ const buildIcon = (item) => L.divIcon({
 // Clusters : carré à bords francs avec le compte en mono
 const clusterIcon = (c) => {
   const n = c.getChildCount()
-  const size = n < 10 ? 30 : n < 100 ? 36 : n < 1000 ? 42 : 48
+  const size = n < 10 ? 26 : n < 100 ? 32 : n < 1000 ? 38 : 44
   return L.divIcon({ html: `<span>${n >= 1000 ? `${(n / 1000).toFixed(n < 10000 ? 1 : 0)}k` : n}</span>`, className: 'map-cluster', iconSize: [size, size] })
 }
 
@@ -139,11 +139,13 @@ const viewKey = () => `${mapStore.type}:${mapStore.typeId}`
 const views = new Map()
 let resizeObs = null
 const done = new WeakSet()
+// Vue large : regroupement franc (fluidité). De près : seulement les pastilles (24 px) qui se chevauchent vraiment
+const clusterRadius = (zoom) => (zoom <= 8 ? 38 : zoom === 9 ? 28 : zoom <= 11 ? 18 : 10)
 const newCluster = () => {
   const c = L.markerClusterGroup({
     chunkedLoading: true,
     chunkProgress: (n, total) => { if (n === total) done.add(c) },
-    maxClusterRadius: 40,
+    maxClusterRadius: clusterRadius,
     animate: false,            // pas d'animation de regroupement -> nettement moins de lag au zoom/pan
     removeOutsideVisibleBounds: true,
     iconCreateFunction: clusterIcon,

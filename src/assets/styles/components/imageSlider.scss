@@ -32,27 +32,33 @@
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    padding: 0;
     background: #1c1c1c;
-    width: 25px;
-    height: 25px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     cursor: pointer;
     border: none;
     color: white;
-    font-weight: bold;
-    font-size: 16px;
+
+    svg {
+      width: 6px;
+      height: 10px;
+      fill: currentColor;
+    }
 
     &.left {
       left: 10px;
+
+      svg {
+        transform: scaleX(-1);
+      }
     }
 
     &.right {
       right: 10px;
-    }
-
-    > * {
-      position: relative;
-      top: -1px;
     }
   }
 

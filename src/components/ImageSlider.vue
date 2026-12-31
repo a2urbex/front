@@ -16,11 +16,11 @@
       </div>
     </div>
 
-    <button v-if="filteredImages.length > 1" class="slider-btn left" @click="prevSlide">
-      <span>‹</span>
+    <button v-if="filteredImages.length > 1" class="slider-btn left" aria-label="Previous image" @click="prevSlide">
+      <svg viewBox="0 0 8 13" aria-hidden="true"><path d="M1.4 0 0 1.4 5.1 6.5 0 11.6 1.4 13l6.5-6.5Z" /></svg>
     </button>
-    <button v-if="filteredImages.length > 1" class="slider-btn right" @click="nextSlide">
-      <span>›</span>
+    <button v-if="filteredImages.length > 1" class="slider-btn right" aria-label="Next image" @click="nextSlide">
+      <svg viewBox="0 0 8 13" aria-hidden="true"><path d="M1.4 0 0 1.4 5.1 6.5 0 11.6 1.4 13l6.5-6.5Z" /></svg>
     </button>
 
     <div v-if="filteredImages.length > 1" class="slider-dots">

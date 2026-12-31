@@ -6,10 +6,11 @@ import MapComponent from '@/components/Map.vue';
 import AddLocationComponent from '@/components/LocationAdd.vue';
 import PwaGate from '@/components/PwaGate.vue';
 import NotifyPrompt from '@/components/NotifyPrompt.vue';
+import OnSiteCard from '@/components/OnSiteCard.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useExplorationStore } from '@/stores/exploration';
 import { usePositionStore } from '@/stores/position';
-import { startProximityAlerts } from '@/utilities/proximity';
+import { startProximityAlerts, onSite } from '@/utilities/proximity';
 import { startViewportLock } from '@/utilities/viewportLock';
 import { startVisitSync } from '@/utilities/offlineVisits';
 import { isDemo } from '@/demo/session';
@@ -129,6 +130,7 @@ const goToUpdate = async () => {
 
   <PwaGate v-if="!demo" />
   <NotifyPrompt v-if="authStore.token && !demo" />
+  <Transition name="sheet"><OnSiteCard v-if="onSite && authStore.token" /></Transition>
 
   <!-- Add Location -->
   <AddLocationComponent v-if="showAddLocation" @close="showAddLocation = false" />

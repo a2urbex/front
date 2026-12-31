@@ -1,15 +1,40 @@
-import { watch } from 'vue';
+import { ref, watch } from 'vue';
 import { toast } from 'vue3-toastify';
 import { useExplorationStore } from '@/stores/exploration';
 import { usePositionStore } from '@/stores/position';
-import { distanceM, formatDistance } from '@/utilities/field';
+import { formatDistance } from '@/utilities/field';
 
 // Alerte de proximité pendant une exploration : un spot pas encore visité de la liste à moins de RADIUS.
 // Une seule alerte par spot et par exploration. Le navigateur ne suit la position que l'app ouverte
 // (pas de géolocalisation en arrière-plan pour une PWA) : notification système si l'écran est ailleurs.
+// « Later » : marge d'erreur GPS déduite avant de considérer qu'on est ressorti, sinon un saut du point relance la carte.
 const RADIUS = 200;
+const ON_SITE = 40;
+const MAX_ACCURACY = 50;
+const LEAVE = 100;
+const FIXES = 2;
 const EVERY_MS = 10000;
 const seenKey = (id) => `a2-near-${id}`;
+const laterKey = (id) => `a2-later-${id}`;
+
+export const onSite = ref(null);
+
+const readSet = (key) => {
+  try { return new Set(JSON.parse(sessionStorage.getItem(key) || '[]')); } catch { return new Set(); }
+};
+const writeSet = (key, set) => sessionStorage.setItem(key, JSON.stringify([...set]));
+
+let streak = { id: null, n: 0 };
+
+export function later() {
+  const id = useExplorationStore().active?.favoriteId;
+  const spot = onSite.value;
+  onSite.value = null;
+  streak = { id: null, n: 0 };
+  if (!id || !spot) return;
+  const set = readSet(laterKey(id));
+  writeSet(laterKey(id), set.add(spot.id));
+}
 
 export function startProximityAlerts() {
   const exploration = useExplorationStore();
@@ -28,24 +53,42 @@ export function startProximityAlerts() {
     }
   };
 
+  watch(() => exploration.active?.favoriteId, () => {
+    onSite.value = null;
+    streak = { id: null, n: 0 };
+  });
+
   watch(() => position.pos, async (pos) => {
-    const active = exploration.active;
-    if (!pos || !active || Date.now() - last < EVERY_MS) return;
-    last = Date.now();
+    const id = exploration.active?.favoriteId;
+    if (!pos || !id) return;
     const spots = await exploration.loadSpots();
-    let seen;
-    try { seen = new Set(JSON.parse(sessionStorage.getItem(seenKey(active.favoriteId)) || '[]')); } catch { seen = new Set(); }
-    let near = null, nearD = Infinity;
+    const acc = position.accuracy ?? Infinity;
+    const seen = readSet(seenKey(id));
+    const snoozed = readSet(laterKey(id));
+    const snoozedBefore = snoozed.size;
+    let near = null, nearD = Infinity, here = null, hereD = Infinity;
     for (const s of spots) {
-      if (s.status || seen.has(s.id)) continue;
-      const lat = Number(s.lat), lon = Number(s.lon);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-      const d = distanceM(pos, [lat, lon]);
-      if (d <= RADIUS && d < nearD) { near = s; nearD = d; }
+      if (s.status && s.status !== 'unvisited') continue;
+      const d = position.distanceTo(s);
+      if (d === null) continue;
+      if (snoozed.has(s.id) && d - acc > LEAVE) snoozed.delete(s.id);
+      if (!seen.has(s.id) && d <= RADIUS && d < nearD) { near = s; nearD = d; }
+      if (acc <= MAX_ACCURACY && !snoozed.has(s.id) && d <= ON_SITE && d < hereD) { here = s; hereD = d; }
     }
-    if (!near) return;
+    if (snoozed.size !== snoozedBefore) writeSet(laterKey(id), snoozed);
+
+    streak = here ? { id: here.id, n: streak.id === here.id ? streak.n + 1 : 1 } : { id: null, n: 0 };
+    if (here && streak.n >= FIXES && !onSite.value) {
+      onSite.value = here;
+      seen.add(here.id);
+      writeSet(seenKey(id), seen);
+      return;
+    }
+
+    if (!near || Date.now() - last < EVERY_MS) return;
+    last = Date.now();
     seen.add(near.id);
-    sessionStorage.setItem(seenKey(active.favoriteId), JSON.stringify([...seen]));
+    writeSet(seenKey(id), seen);
     notify(near, nearD);
   });
 }

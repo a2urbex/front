@@ -74,7 +74,7 @@ const end = async () => {
   &__gps { flex: none; font-size: 12px; color: $red; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
   // barre du bas (mobile) : l'alerte GPS se réduit à son icône, le nom de la liste reste lisible
   &__gps-text { display: none; }
-  .header-desktop & &__gps { flex: 1; }
+  .header-desktop & &__gps { flex: 1 0 100%; order: 1; max-width: none; }
   .header-desktop & &__gps-text { display: inline; }
   &__end { height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: $fill; color: $label; font: 600 14px $font-body; cursor: pointer; }
   &__offline {

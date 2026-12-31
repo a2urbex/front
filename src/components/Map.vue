@@ -201,6 +201,7 @@ const renderMarkers = (force = false) => {
   const fitKey = `${mapStore.type}:${mapStore.typeId}`
   if (['favorite', 'shared'].includes(mapStore.type) && layers.length && fittedList !== fitKey) {
     fittedList = fitKey
+    follow = false
     if (layers.length === 1) {
       map.setView(layers[0].getLatLng(), 6, { animate: false })
     } else {
@@ -210,7 +211,7 @@ const renderMarkers = (force = false) => {
       map.fitBounds(bounds, { paddingTopLeft: [48, 48], paddingBottomRight: [right, 48], maxZoom: 13, animate: false })
     }
   }
-  if (position.pos && !userDot) userDot = L.circleMarker(position.pos, { pane: 'userPane', radius: 8, color: '#fff', weight: 3, fillColor: '#2a7fff', fillOpacity: 1 }).addTo(map)
+  if (position.pos && !target) onFix(position.pos)
 
   // ré-applique le highlight si une fiche est ouverte après un re-render (changement de filtres)
   if (sheetSpot.value) selectMarker(sheetSpot.value)
@@ -220,11 +221,71 @@ const renderMarkers = (force = false) => {
 const position = usePositionStore()
 const exploration = useExplorationStore()
 const userPos = computed(() => position.pos)
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+const STILL_M = 3
+const JUMP_M = 200
+const GAP_MS = 10000
+const GLIDE_MAX_MS = 3000
 let userDot = null
+let userRing = null
 let centerOnFix = false
+let follow = false
+let zooming = false
+let target = null
+let glide = null
+let raf = 0, frameAt = 0, fixAt = 0, movedAt = 0
+
+const here = () => glide.from.map((v, i) => v + (glide.to[i] - v) * glide.k)
+
+// Pas de rendu pendant un zoom : Leaflet reprojetterait le point au nouveau zoom dans un SVG encore mis à l'échelle
+const drawUser = (now) => {
+  raf = 0
+  if (!map || zooming || !glide) return
+  glide.k = Math.min(1, glide.k + Math.max(0, now - frameAt) / glide.ms)
+  frameAt = now
+  const p = here()
+  if (!userDot) {
+    userRing = L.circle(p, { radius: 0, interactive: false, weight: 1, color: '#2a7fff', opacity: 0.4, fillColor: '#2a7fff', fillOpacity: 0.12 }).addTo(map)
+    userDot = L.circleMarker(p, { pane: 'userPane', radius: 8, color: '#fff', weight: 3, fillColor: '#2a7fff', fillOpacity: 1 }).addTo(map)
+  }
+  userDot.setLatLng(p)
+  userRing.setLatLng(p).setRadius(position.accuracy || 0)
+  if (glide.k < 1) raf = requestAnimationFrame(drawUser)
+}
+
+const animateUser = () => {
+  frameAt = performance.now()
+  raf ||= requestAnimationFrame(drawUser)
+}
+
+const onFix = (p) => {
+  const now = performance.now()
+  const gap = now - fixAt
+  fixAt = now
+  const d = target ? map.distance(target, p) : Infinity
+  if (d >= Math.max(STILL_M, (position.accuracy || 0) / 3)) {
+    const jump = d > JUMP_M || gap > GAP_MS || reduceMotion.matches
+    const ms = Math.min(Math.max(now - movedAt, 250), GLIDE_MAX_MS)
+    glide = { from: jump ? p : here(), to: p, k: jump ? 1 : 0, ms }
+    target = p
+    movedAt = now
+    if (centerOnFix) { map.setView(p, Math.max(map.getZoom(), 14)); centerOnFix = false }
+    else if (follow && !zooming) map.panTo(p, jump ? { animate: false } : { animate: true, duration: ms / 1000, easeLinearity: 1 })
+  }
+  animateUser()
+}
+
+const clearUser = () => {
+  cancelAnimationFrame(raf)
+  userDot?.remove()
+  userRing?.remove()
+  raf = 0
+  userDot = userRing = target = glide = null
+}
 
 const locate = () => {
   touched = true
+  follow = true
   if (position.pos && map) map.setView(position.pos, Math.max(map.getZoom(), 15))
   else centerOnFix = true
   position.start()
@@ -245,13 +306,9 @@ const updateDistances = () => {
 }
 
 watch(() => position.pos, (p) => {
-  if (!map || !p) {
-    if (!p && userDot && map) { map.removeLayer(userDot); userDot = null }
-    return
-  }
-  if (!userDot) userDot = L.circleMarker(p, { pane: 'userPane', radius: 8, color: '#fff', weight: 3, fillColor: '#2a7fff', fillOpacity: 1 }).addTo(map)
-  else userDot.setLatLng(p)
-  if (centerOnFix) { map.setView(p, Math.max(map.getZoom(), 14)); centerOnFix = false }
+  if (!p) return clearUser()
+  if (!map) return
+  onFix(p)
   updateDistances()
 })
 
@@ -270,6 +327,7 @@ const nextPoint = computed(() => {
 const goToNext = () => {
   if (!nextPoint.value || !map) return
   touched = true
+  follow = false
   const { item } = nextPoint.value
   map.setView([Number(item.lat), Number(item.lon)], Math.max(map.getZoom(), 16))
   displayOverlay(item)
@@ -390,6 +448,7 @@ const fitTrip = async () => {
   await nextTick()
   if (!map || !trip.result || !isGlobal.value) return
   touched = true
+  follow = false
   const dLat = (trip.result.radiusKm * 1000) / 111320
   const b = L.latLngBounds(trip.result.points)
   const dLon = dLat / Math.cos((b.getCenter().lat * Math.PI) / 180)
@@ -456,6 +515,7 @@ const applyFocus = () => {
   const f = mapStore.focus
   if (!map || !f) return
   touched = true
+  follow = false
   if (f.bounds) map.fitBounds(f.bounds, { padding: [24, 24], maxZoom: 14 })
   else map.setView(f.center, 13)
   mapStore.focus = null
@@ -515,6 +575,9 @@ const initMap = () => {
   ends.zIndex = 640
   ends.pointerEvents = 'none'
   map.on('zoomend', styleBand)
+  map.on('zoomstart', () => { zooming = true })
+  map.on('zoomend', () => { zooming = false; animateUser() })
+  map.on('dragstart', () => { follow = false })
   map.on('click', (e) => {
     if (!trip.picking) return spotId.value && closeSheet()
     const { lat, lng } = e.latlng.wrap()
@@ -543,6 +606,7 @@ const initMap = () => {
 const resetTools = () => {
   clearSelection()
   if (!exploration.active) position.stop()
+  follow = false
   zoneDraw?.clear(false)
   drawMode.value = null
   showSlider.value = false
@@ -553,7 +617,8 @@ const resetTools = () => {
 
 const destroyMap = () => {
   resetTools()
-  userDot = null
+  clearUser()
+  zooming = false
   resizeObs?.disconnect()
   if (map) {
     map.remove()

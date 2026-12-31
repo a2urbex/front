@@ -24,6 +24,7 @@ import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 import './assets/styles/theme.scss';
 import './assets/styles/pages.scss';
 import './assets/styles/motion.scss';
+import './assets/styles/deskWindow.scss';
 import FontAwesomeIcon from './utilities/fontawesome-icons';
 import { addLaunchImage } from './utilities/pwa';
 addLaunchImage();

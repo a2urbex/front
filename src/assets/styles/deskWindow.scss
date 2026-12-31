@@ -1,0 +1,96 @@
+@use 'base.scss' as *;
+
+$zoom: 0.9;
+$gap: 32px;
+$inset: 12px;
+$panel: 420px;
+$card: 400px;
+$panelZoom: 0.875;
+$edge: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 16px 44px rgba(0, 0, 0, 0.5);
+
+@media (min-width: $md) {
+  body.desk-window {
+    #map { left: $sideHeaderWidth !important; right: 0 !important; top: 0 !important; width: auto !important; height: 100% !important; }
+    #map :is(.map-veil, .map-ctrls, .leaflet-control-container) { visibility: hidden; }
+
+    #app .content {
+      position: fixed; z-index: 7; inset: 0 0 0 $sideHeaderWidth; margin: auto; box-sizing: border-box;
+      width: min(940px, calc(100vw - #{$sideHeaderWidth} - #{$gap * 2})); height: min(820px, calc(100dvh - #{$gap * 2})); max-height: none; padding: 0 !important;
+      overflow: hidden auto; scrollbar-gutter: stable; border-radius: 20px; background: $deskBg;
+      box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 30px 80px rgba(0, 0, 0, 0.6);
+      animation: desk-window-in var(--motion-slow) var(--ease-out);
+      > * { zoom: $zoom; }
+    }
+
+    #app .content .title-container {
+      position: sticky; top: 0; left: auto !important; right: auto !important; width: 100% !important; height: 56px !important; box-sizing: border-box;
+      display: grid; grid-template: 1fr / minmax(84px, 1fr) auto minmax(84px, 1fr) !important; justify-content: stretch !important; padding: 0 14px !important;
+      background: color-mix(in srgb, #{$deskBg} 82%, transparent) !important; box-shadow: inset 0 -0.5px 0 $separator !important;
+      h2 { display: block; max-width: 420px; text-align: center; font-size: 17px; font-weight: 600; }
+      .large-title { display: none; }
+      .back-spacer { display: block; }
+      .panel-close { position: static; display: grid; margin: 0; }
+    }
+
+    .ios-page, .ios-page--cols { max-width: none; margin: 0 !important; padding: 24px 28px 36px !important; }
+    .ios-page--cols {
+      display: block; columns: 2; column-gap: 24px;
+      > * { break-inside: avoid; margin-bottom: 26px; }
+      > .me-hero { column-span: all; max-width: none; }
+    }
+    :is(.admin-page, .sources-page, .admin-pinterest, .admin-dedup, .imports-page, .importers, .admin-notify) { max-width: none; padding: 24px 28px 36px !important; }
+    :is(.admin-dedup__history-table, .admin-pinterest__history-table) { overflow-x: auto; }
+    :is(.friends-page, .lists-page) > :is(.ios-search, .ios-segmented) { max-width: none; }
+    .friends-page .friends-feed { max-width: none; }
+    .friends-empty p { text-wrap: balance; }
+    .friends-page .friends-requests {
+      grid-template-columns: 1fr;
+      > .ios-row { min-height: 72px; padding-inline: 16px; border-radius: 16px; }
+      .ios-avatar { width: 44px; height: 44px; font-size: 15px; }
+      .friends-row__hint { display: block; margin-top: 2px; color: $label-2; font-size: 13px; line-height: 17px; }
+      .ios-pill { height: 34px; min-width: 92px; padding: 0 18px; }
+    }
+
+    .pf-actions { justify-content: center; align-items: center; }
+    .pf-btn { flex: none; height: 38px; padding: 0 20px; border-radius: 19px; font-size: 15px; &:hover { filter: brightness(1.15); } }
+    .pf-btn:not(.pf-btn--tint) { background: $bg-3; }
+    .pf-btn--icon { width: 38px; padding: 0; color: $label; font-size: 14px; svg { translate: 0 -1px; } }
+
+    #app .content .ios-sheet-backdrop { left: $sideHeaderWidth; align-items: center; }
+  }
+
+  body {
+    &.desk-panel #app .content {
+      top: $inset; right: $inset; bottom: $inset; padding-top: 0 !important; overflow: hidden auto; scrollbar-width: none;
+      border-radius: 18px; box-shadow: $edge;
+    }
+    &.desk-panel #app .content .title-container {
+      position: sticky; top: 0; right: auto !important; width: 100% !important; height: 60px !important; box-sizing: border-box;
+      background: color-mix(in srgb, #{$deskBg} 82%, transparent) !important;
+      .panel-close { top: 15px; }
+    }
+    &.desk-panel #map .map-ctrls { right: $panel + $inset * 2 !important; }
+    &.desk-panel #map .map-veil { padding-right: $panel + $inset * 2; }
+    &.desk-panel #app .content .ios-sheet-backdrop {
+      inset: calc(#{$inset} / #{$panelZoom}) calc(#{$inset} / #{$panelZoom}) calc(#{$inset} / #{$panelZoom}) auto; width: calc(#{$panel} / #{$panelZoom}); border-radius: calc(18px / #{$panelZoom});
+    }
+
+    .location-card-display.ld {
+      top: $inset; right: $inset !important; bottom: $inset; width: $card; height: auto; max-height: none; border-radius: 18px;
+      scrollbar-width: none;
+    }
+    &.desk-panel .location-card-display.ld { right: $panel + $inset * 2 !important; }
+  }
+  @media (max-width: 1160px) {
+    body.desk-panel .location-card-display.ld { right: $inset !important; width: $panel; }
+  }
+
+  .desk-scrim {
+    position: fixed; inset: 0 0 0 $sideHeaderWidth; z-index: 6;
+    background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(10px) saturate(120%); -webkit-backdrop-filter: blur(10px) saturate(120%);
+  }
+  .desk-scrim-enter-active, .desk-scrim-leave-active { transition: opacity var(--motion-slow) var(--ease-out); }
+  .desk-scrim-enter-from, .desk-scrim-leave-to { opacity: 0; }
+}
+@media (max-width: $md) { .desk-scrim { display: none; } }
+@keyframes desk-window-in { from { opacity: 0; scale: 0.97; } }

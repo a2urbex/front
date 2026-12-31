@@ -188,12 +188,12 @@ onMounted(() => {
       </section>
 
       <section class="ios-section" v-if="tab === 'received'">
-        <div class="ios-group" v-if="received.length">
+        <div class="ios-group friends-requests" v-if="received.length">
           <div v-for="u in received" :key="u.id" class="ios-row friends-row">
             <router-link class="friends-row__main" :to="'/profile/' + u.id">
               <img v-if="avatar(u) && !broken[u.id]" class="ios-avatar" :src="avatar(u)" alt="" @error="broken[u.id] = true" />
               <span v-else class="ios-avatar">{{ initials(u) }}</span>
-              <span class="ios-row__label">{{ u.username }}</span>
+              <span class="ios-row__label">{{ u.username }}<small class="friends-row__hint">Wants to be friends</small></span>
             </router-link>
             <span class="friends-row__actions">
               <button class="ios-pill" :disabled="busy === u.id" @click="decline(u)">Decline</button>

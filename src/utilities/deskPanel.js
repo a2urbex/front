@@ -8,3 +8,8 @@ export const isDeskPanel = (path, loggedIn) => desktopQuery.matches && loggedIn 
 // Sert à savoir si Amis / Admin s'ouvrent comme page principale (grand titre, sans Back) ou comme sous-menu.
 import { ref } from 'vue';
 export const navSource = ref('');
+
+// Pages sans rapport avec la carte : dans une fenêtre au-dessus d'elle
+export const isDeskWindow = (path, loggedIn) => isDeskPanel(path, loggedIn) && /^\/(friends|profile|me|edit-profile|admin)(\/|$)/.test(path);
+// Page de carte à retrouver en fermant la fenêtre
+export const mapPage = ref('/locations');

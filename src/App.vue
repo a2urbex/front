@@ -1,5 +1,5 @@
 <script setup>
-import { isDeskPanel, desktopQuery } from '@/utilities/deskPanel';
+import { isDeskPanel, isDeskWindow, mapPage, desktopQuery } from '@/utilities/deskPanel';
 import { forceAppUpdate } from '@/utilities/appUpdate';
 import HeaderComponent from '@/components/Header.vue';
 import MapComponent from '@/components/Map.vue';
@@ -95,8 +95,19 @@ watch(
 const onHome = computed(() => router.currentRoute.value.path === '/');
 
 // Ordinateur : pages dans un panneau à droite, carte au centre (classe sur <body>)
+const deskWindow = ref(false);
+const closeWindow = () => router.push(mapPage.value);
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !deskWindow.value || e.defaultPrevented) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.querySelector('.ui-dialog-backdrop, .ios-sheet-backdrop, .pwa-gate, .ld')) return;
+  closeWindow();
+});
 const syncDeskPanel = () => {
-  document.body.classList.toggle('desk-panel', isDeskPanel(router.currentRoute.value.path, !!authStore.token));
+  const { path } = router.currentRoute.value;
+  deskWindow.value = isDeskWindow(path, !!authStore.token);
+  document.body.classList.toggle('desk-window', deskWindow.value);
+  document.body.classList.toggle('desk-panel', !deskWindow.value && isDeskPanel(path, !!authStore.token));
+  if (path === '/locations' || path.startsWith('/favorites')) mapPage.value = path;
   // visiteur (lien partagé) ou accueil (démo) : pas de barre latérale, donc pas de place à lui réserver
   document.body.classList.toggle('guest', !authStore.token || onHome.value);
 };
@@ -139,6 +150,8 @@ const goToUpdate = async () => {
   <AddLocationComponent v-if="showAddLocation" @close="showAddLocation = false" />
 
   <PullIndicator />
+
+  <Transition name="desk-scrim"><div v-if="deskWindow" class="desk-scrim" @click="closeWindow"></div></Transition>
 
   <!-- Content -->
   <div class="content">

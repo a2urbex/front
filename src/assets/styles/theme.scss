@@ -746,6 +746,10 @@ $deskPanel: 420px;
     .list-head { margin: 12px 0 8px; padding: 0 16px; }
     .list-head__go { justify-self: stretch; }
     :is(.admin-page, .sources-page, .admin-pinterest, .admin-dedup, .imports-page, .importers, .admin-notify) { max-width: none; padding: 16px 16px 32px !important; }
+    .imports-page__main-layout { grid-template-columns: 1fr; gap: 1.5rem; }
+    :is(.admin-dedup__history-table, .admin-pinterest__history-table) { overflow-x: auto; }
+    .admin-dedup__history-table .row { grid-template-columns: 140px 100px 80px 100px 100px 100px 70px 100px; min-width: 800px; }
+    .admin-pinterest__history-table .row { grid-template-columns: 140px 90px 100px 120px 90px 90px 90px 80px 90px 50px; min-width: 940px; }
     .title-container:not(.large) { grid-template-columns: minmax(84px, 1fr) auto minmax(84px, 1fr) !important; justify-content: stretch !important; padding-inline: 8px !important; }
     .title-container:not(.large) h2 { text-align: center !important; font-size: 17px !important; font-weight: 600 !important; max-width: 220px !important; }
     .title-container.large .large-title { padding-left: 8px !important; }
@@ -893,7 +897,8 @@ $deskPanel: 420px;
   p { margin: 0; max-width: 300px; color: $label-2; font: 400 15px/20px $font-body; }
   .ios-pill { height: 34px; padding: 0 18px; }
 }
-.friends-empty__icon { font-size: 26px; color: $label-3; }
+
+.friends-row__hint { display: none; }
 
 // Amis : fil d'activité (une colonne, même sur ordinateur)
 .friends-feed { gap: 22px; }

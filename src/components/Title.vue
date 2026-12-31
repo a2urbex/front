@@ -6,7 +6,7 @@
     </button>
     <span v-else class="back-spacer"></span>
     <h2>{{ title }}</h2>
-    <button v-if="inPanel" class="panel-close" @click="router.push('/locations')" aria-label="Close panel">
+    <button v-if="inPanel" class="panel-close" @click="closePanel" aria-label="Close">
       <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
     </button>
     <span v-else class="back-spacer"></span>
@@ -18,13 +18,15 @@
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { addBodyClass, removeBodyClass } from '@/utilities/bodyClass';
-import { isDeskPanel, navSource } from '@/utilities/deskPanel';
+import { isDeskPanel, isDeskWindow, mapPage, navSource } from '@/utilities/deskPanel';
 import { useAuthStore } from '@/stores/auth';
 
 const router = useRouter();
 const authStore = useAuthStore();
 // Ordinateur, mode panneau : croix pour fermer le panneau et revenir à la carte
 const inPanel = computed(() => isDeskPanel(router.currentRoute.value.path, !!authStore.token));
+
+const closePanel = () => router.push(isDeskWindow(router.currentRoute.value.path, !!authStore.token) ? mapPage.value : '/locations');
 
 const props = defineProps({
   title: {

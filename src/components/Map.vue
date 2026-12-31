@@ -209,7 +209,7 @@ const renderMarkers = (force = false) => {
     } else {
       const bounds = L.latLngBounds(layers.map((m) => m.getLatLng()))
       // ordinateur : le panneau de droite couvre 420 px de carte, on n'y place pas de points
-      const right = document.body.classList.contains('desk-panel') ? 468 : 48
+      const right = document.body.classList.contains('desk-panel') ? 492 : 48
       map.fitBounds(bounds, { paddingTopLeft: [48, 48], paddingBottomRight: [right, 48], maxZoom: 13, animate: false })
     }
   }

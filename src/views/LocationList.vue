@@ -3,17 +3,17 @@ import { ref, onMounted, computed } from 'vue';
 import { useLocationStore } from '@/stores/location';
 import { useMapStore } from '@/stores/map';
 import SpotGrid from '@/components/SpotGrid.vue';
-import LocationCardDisplay from '@/components/LocationCardDisplay.vue';
 import Filters from '@/components/Filters.vue';
 import MapHeader from '@/components/MapHeader.vue';
 import { useFilterStore } from '@/stores/filter';
+import { useSpotSheet } from '@/utilities/spotSheet';
 
 const locationStore = useLocationStore();
 const mapStore = useMapStore();
 
 const locationsList = computed(() => locationStore.locationsList);
 const isLoading = computed(() => locationStore.loading);
-const selectedLocation = ref(null);
+const { openSpot } = useSpotSheet();
 
 // Aucun résultat : filtres trop serrés (on propose de les retirer) ou pays encore sans spot
 const filterStore = useFilterStore();
@@ -22,10 +22,6 @@ const narrowed = computed(() => !!filterStore.query.trim() || filterStore.exclud
   || Object.entries(filterStore.selectedFilters).some(([k, v]) => k !== 'countries' && (Array.isArray(v) ? v.length : v)));
 const addLocation = () => window.dispatchEvent(new Event('a2:add-location'));
 const loadMoreTrigger = ref(null);
-
-function showLocationCardDisplay(location) {
-  selectedLocation.value = location;
-}
 
 function setupInfiniteScroll() {
   const observer = new IntersectionObserver(
@@ -70,10 +66,8 @@ onMounted(() => {
       <button class="ios-pill ios-pill--tint" @click="addLocation">Add a location</button>
     </template>
   </div>
-  <SpotGrid v-else :items="locationsList" @open-location="showLocationCardDisplay" />
+  <SpotGrid v-else :items="locationsList" @open-location="openSpot" />
   <div ref="loadMoreTrigger" class="load-more-trigger"></div>
-
-  <LocationCardDisplay v-if="selectedLocation" :location="selectedLocation" @close="selectedLocation = null" />
 
   <div v-if="isLoading && locationsList.length > 0" class="loading-more">
     <svg class="loading-svg" viewBox="0 0 50 50">

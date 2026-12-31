@@ -121,6 +121,15 @@ export const useMapStore = defineStore('Map', {
       }
       if (this.type === 'location' && this.globalCache.key) this.globalCache = { ...this.globalCache, list: markRaw([...this.locations]) };
     },
+    applyStatus(updated) {
+      const hide = updated.status === 'invalid' && !this.showInvalid;
+      if (!this.locations?.some((l) => l.id === updated.id)) return hide;
+      this.locations = hide
+        ? this.locations.filter((l) => l.id !== updated.id)
+        : this.locations.map((l) => (l.id === updated.id ? { ...l, ...updated } : l));
+      this.syncCache(updated.id, hide ? null : updated);
+      return hide;
+    },
     requestSpots() {
       this.spotsRequested = true;
       keepSet('spotsRequested', true);

@@ -23,6 +23,8 @@ import { toast } from 'vue3-toastify';
 import { statusEmoji, formatDistance } from '@/utilities/field';
 import { usePositionStore } from '@/stores/position';
 import { useExplorationStore } from '@/stores/exploration';
+import { useSpotSheet } from '@/utilities/spotSheet';
+import { restoredEntry } from '@/utilities/pageNav';
 
 const locationStore = useLocationStore();
 
@@ -42,8 +44,20 @@ const userId = computed(() => authStore.userProfile?.id);
 const center = [46.71109, 1.7191036];
 const zoom = 6;
 
-const overlayOpen = ref(false)
-const itemSelected = ref(null)
+// Fiche d'un point : une seule, pour la carte et les listes, ouverte par ?spot= dans l'URL
+const { spotId, opened, openSpot, closeSpot } = useSpotSheet()
+const fetchedSpot = ref(null)
+const sheetSpot = computed(() => {
+  const id = spotId.value
+  if (!id || route.path.startsWith('/location/')) return null
+  if (String(opened.value?.id) === id) return opened.value
+  for (const pool of [mapStore.locations, locationStore.locationsList, favoritesStore.locationsListItems?.list]) {
+    const hit = pool?.find((l) => String(l.id) === id)
+    if (hit) return hit
+  }
+  return String(fetchedSpot.value?.id) === id ? fetchedSpot.value : null
+})
+const sheetDetent = computed(() => (mapStore.open && !desktopQuery.matches ? 'medium' : 'large'))
 
 // --- Carte Leaflet gérée en impératif (pas de composant par marker) ---
 const mapEl = ref(null)      // <div> hôte de la carte Leaflet
@@ -120,14 +134,56 @@ const selectMarker = (item) => {
 }
 
 let fittedList = null // dernière liste de favoris cadrée
-const renderMarkers = () => {
+// Vue de chaque jeu de points (carte globale, chaque liste) : retrouvée telle quelle en y revenant
+const viewKey = () => `${mapStore.type}:${mapStore.typeId}`
+const views = new Map()
+let resizeObs = null
+const done = new WeakSet()
+const newCluster = () => {
+  const c = L.markerClusterGroup({
+    chunkedLoading: true,
+    chunkProgress: (n, total) => { if (n === total) done.add(c) },
+    maxClusterRadius: 40,
+    animate: false,            // pas d'animation de regroupement -> nettement moins de lag au zoom/pan
+    removeOutsideVisibleBounds: true,
+    iconCreateFunction: clusterIcon,
+    showCoverageOnHover: false,
+  })
+  return c
+}
+// markercluster ajoute les points par lots (chunkedLoading) : un lot en attente planterait une fois le calque retiré
+const neutralize = (c) => {
+  const noop = () => {}
+  c._addLayer = noop
+  c._refreshClustersIcons = noop
+  c._topClusterLevel = { _recalculateBounds: noop, _recursivelyAddChildrenToMap: noop }
+}
+// Jeux de points déjà dessinés (carte globale, liste) : remis tels quels au retour, sans tout redessiner
+let layerCache = []
+let shown = null
+const renderMarkers = (force = false) => {
   if (!map || !cluster) return
-  cluster.clearLayers()
-  markersById = new Map()
-  selectedEl = null
-
   const locations = mapStore.locations || []
   const clip = mapStore.clipTo
+  if (!force && shown?.list === locations && shown.clip === clip) return
+  clearSelection()
+  if (force) layerCache = layerCache.filter((c) => c.list !== locations)
+  else if (shown?.list.length && done.has(cluster)) layerCache = [shown, ...layerCache.filter((c) => c.list !== shown.list)].slice(0, 2)
+  map.removeLayer(cluster)
+  if (force || !done.has(cluster)) neutralize(cluster)
+  const kept = !force && layerCache.find((c) => c.list === locations && c.clip === clip)
+  if (kept) {
+    shown = kept
+    cluster = kept.cluster
+    markersById = kept.markers
+    map.addLayer(cluster)
+    if (sheetSpot.value) selectMarker(sheetSpot.value)
+    return
+  }
+  cluster = newCluster()
+  map.addLayer(cluster)
+  markersById = new Map()
+  shown = { list: locations, clip, cluster, markers: markersById }
   const layers = []
   for (const item of locations) {
     if (clip && item.dateAdd && Date.parse(item.dateAdd) > clip) continue
@@ -157,7 +213,7 @@ const renderMarkers = () => {
   if (position.pos && !userDot) userDot = L.circleMarker(position.pos, { pane: 'userPane', radius: 8, color: '#fff', weight: 3, fillColor: '#2a7fff', fillOpacity: 1 }).addTo(map)
 
   // ré-applique le highlight si une fiche est ouverte après un re-render (changement de filtres)
-  if (overlayOpen.value && itemSelected.value) selectMarker(itemSelected.value)
+  if (sheetSpot.value) selectMarker(sheetSpot.value)
 }
 
 // --- Position live : au tap, ou automatiquement pendant une exploration ---
@@ -175,6 +231,8 @@ const locate = () => {
 }
 
 const isActiveList = computed(() => mapStore.type === 'favorite' && exploration.active?.favoriteId === mapStore.typeId)
+// exploration lancée ou terminée sur la liste affichée : les pins gagnent ou perdent leur distance
+watch(isActiveList, () => renderMarkers(true))
 
 const updateDistances = () => {
   if (!isActiveList.value) return
@@ -223,13 +281,11 @@ const toggleInvalid = () => {
 }
 
 const onStatusUpdated = (updated) => {
-  const hide = updated.status === 'invalid' && !mapStore.showInvalid
-  mapStore.locations = hide
-    ? mapStore.locations.filter((l) => l.id !== updated.id)
-    : mapStore.locations.map((l) => (l.id === updated.id ? updated : l))
-  mapStore.syncCache(updated.id, hide ? null : updated)
-  if (hide) overlayOpen.value = false
-  else itemSelected.value = updated
+  const hide = mapStore.applyStatus(updated)
+  const items = favoritesStore.locationsListItems
+  if (items?.list?.some((l) => l.id === updated.id)) items.list = hide ? items.list.filter((l) => l.id !== updated.id) : items.list.map((l) => (l.id === updated.id ? { ...l, ...updated } : l))
+  if (hide && mapStore.open) closeSheet()
+  else opened.value = updated
 }
 
 // Carte globale : rien n'est chargé avant « Load spots » ; les listes (favoris) se chargent toujours
@@ -439,7 +495,14 @@ const initMap = () => {
   // vue gardée pour la session (iOS peut recharger la PWA en arrière-plan) : on la reprend telle quelle
   const kept = keepGet('mapView')
   if (kept && mapStore.type === 'location') { map.setView(kept.center, kept.zoom, { animate: false }); touched = true }
-  map.on('moveend', () => { if (map && mapStore.type === 'location') keepSet('mapView', { center: map.getCenter(), zoom: map.getZoom() }) })
+  map.on('moveend', () => {
+    if (!map) return
+    const view = { center: map.getCenter(), zoom: map.getZoom() }
+    views.set(viewKey(), view)
+    if (mapStore.type === 'location') keepSet('mapView', view)
+  })
+  resizeObs = new ResizeObserver(() => map?.invalidateSize())
+  resizeObs.observe(mapEl.value)
   mapEl.value.addEventListener('pointerdown', markTouched)
   mapEl.value.addEventListener('wheel', markTouched, { passive: true })
   applyDefaultView()
@@ -453,7 +516,7 @@ const initMap = () => {
   ends.pointerEvents = 'none'
   map.on('zoomend', styleBand)
   map.on('click', (e) => {
-    if (!trip.picking) return
+    if (!trip.picking) return spotId.value && closeSheet()
     const { lat, lng } = e.latlng.wrap()
     trip.setPicked(lat, lng, 'Point on map')
   })
@@ -462,14 +525,7 @@ const initMap = () => {
     mapStore.setZone(zone)
   }, (n) => { polyPoints.value = n })
   setBaseLayer()
-  cluster = L.markerClusterGroup({
-    chunkedLoading: true,
-    maxClusterRadius: 40,
-    animate: false,            // pas d'animation de regroupement -> nettement moins de lag au zoom/pan
-    removeOutsideVisibleBounds: true,
-    iconCreateFunction: clusterIcon,
-    showCoverageOnHover: false,
-  })
+  cluster = newCluster()
   map.addLayer(cluster)
   drawTrip()
   // recalcule la taille après l'animation d'ouverture du conteneur
@@ -482,32 +538,31 @@ const initMap = () => {
   renderMarkers()
 }
 
-const destroyMap = () => {
+// Carte masquée (liste, autre onglet) : Leaflet, ses tuiles et ses points restent en place pour le retour ;
+// seuls les outils (zone, dates) et la position live s'arrêtent, comme avant à la fermeture
+const resetTools = () => {
   clearSelection()
   if (!exploration.active) position.stop()
-  userDot = null
-  zoneDraw = null
+  zoneDraw?.clear(false)
   drawMode.value = null
   showSlider.value = false
   showListPicker.value = false
   mapStore.zone = null
   mapStore.dateFrom = mapStore.dateTo = mapStore.clipTo = mapStore.highlightFrom = null
+}
+
+const destroyMap = () => {
+  resetTools()
+  userDot = null
+  resizeObs?.disconnect()
   if (map) {
     map.remove()
     map = null
   }
-  baseLayer = null
-  tripLayers = []
-  bandParts = []
-  // markercluster ajoute les points par lots (chunkedLoading) : un lot en attente planterait sur la carte supprimée
-  if (cluster) {
-    const noop = () => {}
-    cluster._addLayer = noop
-    cluster._refreshClustersIcons = noop
-    cluster._topClusterLevel = { _recalculateBounds: noop, _recursivelyAddChildrenToMap: noop }
-  }
+  if (cluster) neutralize(cluster)
   cluster = null
-  fittedList = null
+  shown = null
+  layerCache = []
   markersById = new Map()
 }
 
@@ -516,7 +571,11 @@ const destroyMap = () => {
 // Ordinateur (panneau à droite) : la carte reste ouverte sur toutes les pages, sans rechargement
 // Liens partagés : un point (/location/:id) ouvre toujours la carte ; une liste (/favorites/:id) aussi pour un visiteur non connecté
 const isSharedRoute = () => route.path.startsWith('/location/') || (!authStore.token && route.path.startsWith('/favorites/'))
-const syncOpen = () => { mapStore.open = route.path === '/locations' || isDeskPanel(route.path, !!authStore.token) || isSharedRoute() }
+// Retour sur Locations : carte ou liste, comme on l'avait laissée
+const syncOpen = () => {
+  const kept = route.path === '/locations' ? restoredEntry()?.map : undefined
+  mapStore.open = kept ?? (route.path === '/locations' || isDeskPanel(route.path, !!authStore.token) || isSharedRoute())
+}
 watch(() => route.path, () => {
   syncOpen()
   filterUIStore.setShowContent(false)
@@ -528,21 +587,28 @@ desktopQuery.addEventListener?.('change', syncOpen)
 watch(() => [mapStore.type, mapStore.typeId], () => {
   mapStore.locations = []
   mapStore.loaded = { type: null, typeId: null, filters: null }
+  const view = views.get(viewKey())
+  if (map && view) {
+    map.setView(view.center, view.zoom, { animate: false })
+    fittedList = viewKey()
+    touched = true
+  }
   if (mapStore.open && map && canLoad()) mapStore.getMapLocations()
 })
 
 watch(() => mapStore.open, (open) => document.body.classList.toggle('map-mode', open), { immediate: true });
 
+const mapMounted = ref(false)
 watch(() => mapStore.open, async (open) => {
   if (open) {
+    mapMounted.value = true
     await nextTick()
     initMap()
     if (canLoad()) mapStore.getMapLocations()
   } else {
-    overlayOpen.value = false
-    destroyMap()
+    resetTools()
   }
-});
+}, { immediate: true });
 
 watch(() => [mapStore.locations, mapStore.clipTo], () => renderMarkers());
 
@@ -555,20 +621,34 @@ const displayOverlay = (item) => {
   if (trip.picking) return trip.setPicked(Number(item.lat), Number(item.lon), item.name || 'Unnamed spot')
   // point partagé (/location/:id) : la page a déjà sa fiche, on la rouvre au lieu d'en empiler une seconde
   if (route.path.startsWith('/location/')) { mapStore.sharedCardOpen = true; return }
-  overlayOpen.value = true
-  itemSelected.value = toRaw(item)
-  selectMarker(item)
+  openSpot(toRaw(item))
 }
 
 const emit = defineEmits(['close']);
 
 const closeSheet = () => {
-  overlayOpen.value = false
-  itemSelected.value = null
-  clearSelection()
+  closeSpot()
   if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
   returnFocus = null
 }
+
+watch(spotId, async (id) => {
+  if (!id || sheetSpot.value) return
+  try {
+    const data = await request('GET', `${import.meta.env.VITE_LOCATIONS_ENDPOINT}/${id}`)
+    if (data?.id) fetchedSpot.value = data
+  } catch {}
+}, { immediate: true })
+// Fiche à mi-hauteur : le point reste visible au-dessus d'elle
+watch(sheetSpot, (spot) => {
+  if (!spot || !mapStore.open) return clearSelection()
+  selectMarker(spot)
+  const lat = Number(spot.lat)
+  const lon = Number(spot.lon)
+  if (map && sheetDetent.value === 'medium' && Number.isFinite(lat) && Number.isFinite(lon)) {
+    map.panInside([lat, lon], { paddingTopLeft: [40, 120], paddingBottomRight: [40, Math.round(window.innerHeight * 0.5) + 40] })
+  }
+})
 
 // Suppression depuis le menu ⋮ de la fiche : on retire le pin
 const onDeleted = (id) => {
@@ -581,8 +661,7 @@ onBeforeUnmount(destroyMap)
 </script>
 
 <template>
-  <transition name="map" mode="out-in">
-      <div ref="mapBox" :class="['map-container', { 'full-height': !isAuthenticated, 'has-trip': isGlobal && trip.result, 'is-picking': trip.picking }]" id="map" v-if="mapStore.open">
+      <div ref="mapBox" :class="['map-container', { 'full-height': !isAuthenticated, 'has-trip': isGlobal && trip.result, 'is-picking': trip.picking, 'is-hidden': !mapStore.open }]" id="map" v-if="mapMounted">
         <div class="map-leaflet" ref="mapEl"></div>
 
         <!-- Colonne de contrôles translucide (haut droite) -->
@@ -685,19 +764,17 @@ onBeforeUnmount(destroyMap)
           </div>
         </transition>
 
-        <!-- Même fiche que depuis la liste (LocationCardDisplay), montée dans <body> comme elle -->
-        <Teleport to="body">
-          <LocationCardDisplay
-            v-if="overlayOpen && itemSelected"
-            :key="itemSelected.id"
-            :location="itemSelected"
-            @close="closeSheet"
-            @deleted="onDeleted"
-            @status-updated="onStatusUpdated"
-          />
-        </Teleport>
       </div>
-  </transition>
+
+      <LocationCardDisplay
+        v-if="sheetSpot"
+        :key="sheetSpot.id"
+        :location="sheetSpot"
+        :detent="sheetDetent"
+        @close="closeSheet"
+        @deleted="onDeleted"
+        @status-updated="onStatusUpdated"
+      />
 </template>
 
 <style lang="scss">

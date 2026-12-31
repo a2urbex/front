@@ -1,6 +1,9 @@
 @use '@/assets/styles/base.scss' as *;
 @forward '@/assets/styles/base.scss';
 
+// masquée (liste, autre page) mais gardée en place : tuiles, points et vue sont là au retour
+#map.is-hidden { visibility: hidden; pointer-events: none; }
+
 #map {
   position: fixed;
   width: 100%;

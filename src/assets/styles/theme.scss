@@ -934,3 +934,18 @@ $deskPanel: 420px;
 }
 .pf-sk { display: block; width: 120px; height: 13px; border-radius: 4px; }
 .pf-sk--name { width: 170px; height: 22px; margin-top: 6px; }
+
+// Transitions de pages (mobile, voir utilities/pageNav.js) : la page suivante arrive de la droite par-dessus,
+// le retour la renvoie à droite ; carte <-> liste en fondu. La barre d'onglets reste immobile.
+@media (max-width: $md) {
+  .bottom-nav { view-transition-name: tab-bar; }
+  html[data-nav]::view-transition-old(root), html[data-nav]::view-transition-new(root) { animation-duration: 0.36s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); mix-blend-mode: normal; }
+  html[data-nav='forward']::view-transition-old(root) { animation-name: page-out-left; }
+  html[data-nav='forward']::view-transition-new(root) { animation-name: page-in-right; }
+  html[data-nav='back']::view-transition-old(root) { z-index: 1; animation-name: page-out-right; }
+  html[data-nav='back']::view-transition-new(root) { animation-name: page-in-left; }
+}
+@keyframes page-in-right { from { transform: translateX(100%); } }
+@keyframes page-out-left { to { transform: translateX(-28%); filter: brightness(0.6); } }
+@keyframes page-out-right { to { transform: translateX(100%); } }
+@keyframes page-in-left { from { transform: translateX(-28%); filter: brightness(0.6); } }

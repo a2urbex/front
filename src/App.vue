@@ -135,7 +135,7 @@ const goToUpdate = async () => {
 
   <!-- Content -->
   <div class="content">
-    <router-view />
+    <router-view :key="$route.path" />
   </div>
 
   <!-- Update Popup -->

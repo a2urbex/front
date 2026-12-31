@@ -48,5 +48,5 @@ const onClose = () => {
     <router-link to="/" class="share-chip__login">Log in</router-link>
   </div>
   <p v-if="notFound" class="share-note">This spot doesn't exist anymore, or it isn't shared.</p>
-  <LocationCardDisplay v-if="showCard" :location="location" @close="onClose" />
+  <LocationCardDisplay v-if="showCard" :location="location" detent="medium" @close="onClose" />
 </template>

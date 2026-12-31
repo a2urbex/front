@@ -30,6 +30,11 @@ registerRoute(
 
 precacheAndRoute(self.__WB_MANIFEST);
 
+// Ouverture de l'app : la page est demandée au réseau pendant que le SW démarre (NetworkFirst reprend cette réponse)
+self.addEventListener('activate', (event) => {
+  if (self.registration.navigationPreload) event.waitUntil(self.registration.navigationPreload.enable());
+});
+
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();

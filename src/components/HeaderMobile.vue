@@ -41,7 +41,12 @@ const openMap = async () => {
   }
   mapStore.open = true;
 };
-const leaveMap = () => { mapStore.open = false; };
+
+const toTop = (path) => {
+  if (route.value.fullPath !== path) return;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelector('#app .content')?.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+};
 </script>
 
 <template>
@@ -52,13 +57,13 @@ const leaveMap = () => { mapStore.open = false; };
       <button class="bottom-nav__tab" :class="{ on: tab === 'map' }" @click="openMap">
         <font-awesome-icon :icon="['fas', exploration.active ? 'compass' : 'map-location-dot']" /><span>{{ exploration.active ? 'Explore' : 'Map' }}</span>
       </button>
-      <router-link class="bottom-nav__tab" :class="{ on: tab === 'lists' }" to="/favorites" @click="leaveMap">
+      <router-link class="bottom-nav__tab" :class="{ on: tab === 'lists' }" to="/favorites" @click="toTop('/favorites')">
         <font-awesome-icon :icon="['fas', 'list-ul']" /><span>Lists</span>
       </router-link>
-      <router-link class="bottom-nav__tab" :class="{ on: tab === 'outings' }" :to="{ path: '/favorites', query: { view: 'outings' } }" @click="leaveMap">
+      <router-link class="bottom-nav__tab" :class="{ on: tab === 'outings' }" :to="{ path: '/favorites', query: { view: 'outings' } }" @click="toTop('/favorites?view=outings')">
         <font-awesome-icon :icon="['fas', 'calendar-days']" /><span>Outings</span>
       </router-link>
-      <router-link class="bottom-nav__tab" :class="{ on: tab === 'profile' }" to="/me" @click="leaveMap">
+      <router-link class="bottom-nav__tab" :class="{ on: tab === 'profile' }" to="/me" @click="toTop('/me')">
         <img v-if="avatar && !avatarBroken" :src="avatar" class="bottom-nav__avatar" alt="" @error="avatarBroken = true" />
         <font-awesome-icon v-else :icon="['fas', 'circle-user']" /><span>Profile</span>
       </router-link>

@@ -97,6 +97,7 @@ export const useLocationStore = defineStore('location', {
         const data = await request('GET', `${import.meta.env.VITE_LOCATIONS_ENDPOINT}/${id}`);
         this.location = data;
       } catch (error) {
+        this.location = null;
         console.error('Error fetching location:', error);
       } finally {
         this.loading = false;

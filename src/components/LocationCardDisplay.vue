@@ -17,16 +17,25 @@ import FieldStatus from './FieldStatus.vue';
 import LocationNotes from './LocationNotes.vue';
 import ImageSlider from './ImageSlider.vue';
 import { usePositionStore } from '@/stores/position';
+import { desktopQuery } from '@/utilities/deskPanel';
 import { useExplorationStore } from '@/stores/exploration';
 const props = defineProps({
-    location: Object
+    location: Object,
+    // palier d'ouverture sur mobile : 'medium' (moitié d'écran, la carte reste visible) ou 'large'
+    detent: { type: String, default: 'large' },
 });
+const current = ref(props.detent);
 
 const imageError = ref(false);
 const avatarBroken = ref(false);
 const position = usePositionStore();
 // Statut terrain : l'objet vient de la liste du store, on le met à jour en place
 const emit = defineEmits(['close', 'deleted', 'status-updated']);
+const closing = ref(false);
+const close = () => {
+    if (!desktopQuery.matches) return emit('close');
+    closing.value = true;
+};
 const exploration = useExplorationStore();
 const onStatusUpdated = (updated) => {
     Object.assign(props.location, updated);
@@ -41,7 +50,7 @@ const onRemoved = (id) => {
     const items = favoritesStore.locationsListItems;
     if (Array.isArray(items?.list)) items.list = items.list.filter((l) => l.id !== id);
     emit('deleted', id);
-    emit('close');
+    close();
 };
 const authStore = useAuthStore();
 const isAdmin = computed(() => authStore.userProfile?.isAdmin || false);
@@ -104,15 +113,15 @@ const contributor = computed(() => {
     <!-- Monté dans <body> partout (carte et listes) : dans .content, le défilement de la page volait le geste « glisser pour fermer » -->
     <Teleport to="body">
     <div v-if="location">
-        <div class="ld-backdrop" @click="$emit('close')"></div>
+        <div class="ld-backdrop" :class="{ 'is-clear': current === 'medium' }" @click="close"></div>
         <transition name="translate" mode="out-in" appear>
-            <div class="location-card-display ld" v-swipe-close="() => $emit('close')">
+            <div class="location-card-display ld" :class="{ 'is-closing': closing }" v-swipe-close="{ close: () => $emit('close'), detents: true, start: detent, onDetent: (d) => (current = d) }" @animationend.self="closing && emit('close')">
                 <span class="ld-grabber"></span>
                 <!-- Partager / fermer : collés en haut de la fiche, toujours visibles même quand on fait défiler (notes…) -->
                 <div class="ld-float">
                     <div class="ld-media__buttons">
                         <button class="ld-round" @click="copyLink(location.id)" aria-label="Copy link"><font-awesome-icon :icon="['fas', 'arrow-up-from-bracket']" /></button>
-                        <button class="ld-round" @click="$emit('close')" aria-label="Close"><font-awesome-icon :icon="['fas', 'xmark']" /></button>
+                        <button class="ld-round" @click="close" aria-label="Close"><font-awesome-icon :icon="['fas', 'xmark']" /></button>
                     </div>
                 </div>
                 <div class="ld-media">
@@ -142,7 +151,7 @@ const contributor = computed(() => {
                             <font-awesome-icon :icon="['fab', 'waze']" /><span>Waze</span>
                         </a>
                         <div v-if="userId" class="ld-action ld-action--slot" @click="tapSlot"><FavoritesModal :fids="location.fids" :id="location.id" /><span>Save</span></div>
-                        <div v-if="canEdit" class="ld-action ld-action--slot" @click="tapSlot"><LocationEdit :location="location" @close="$emit('close')" @deleted="(id) => $emit('deleted', id)" /><span>More</span></div>
+                        <div v-if="canEdit" class="ld-action ld-action--slot" @click="tapSlot"><LocationEdit :location="location" @close="close" @deleted="(id) => $emit('deleted', id)" /><span>More</span></div>
                         <button v-else class="ld-action" @click="copyLink(location.id)"><font-awesome-icon :icon="['fas', 'link']" /><span>Link</span></button>
                     </div>
 
@@ -152,7 +161,7 @@ const contributor = computed(() => {
                     <LocationNotes v-if="userId && !demo && authStore.userProfile?.isSuperUser" :key="`notes-${location.id}`" :location-id="location.id" />
 
                     <div class="ios-group">
-                        <router-link v-if="contributor.isUser && userId" :to="`/profile/${location.userId}`" class="ios-row" @click="$emit('close')">
+                        <router-link v-if="contributor.isUser && userId" :to="`/profile/${location.userId}`" class="ios-row">
                             <img v-if="contributor.image && !avatarBroken" :src="contributor.image" alt="" class="ld-avatar" @error="avatarBroken = true" />
                             <span v-else class="ld-avatar ld-avatar--initials">{{ (contributor.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() }}</span>
                             <span class="ios-row__label">Added by</span>

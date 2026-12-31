@@ -14,9 +14,10 @@ import { formatDistance } from '@/utilities/field';
 
 
 import SpotGrid from '@/components/SpotGrid.vue';
-import LocationCardDisplay from '@/components/LocationCardDisplay.vue';
 import PreLoader from '../components/PreLoader.vue';
 import MapHeader from '@/components/MapHeader.vue';
+import { useSpotSheet } from '@/utilities/spotSheet';
+import { crossfade } from '@/utilities/pageNav';
 
 
 const route = useRoute();
@@ -33,12 +34,8 @@ const locationsListItems = computed(() => {
     return [...listItems.value].sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
 });
 const stops = computed(() => (route_.value ? new Map(route_.value.order.map((s, i) => [s.id, i + 1])) : null));
-const selectedLocation = ref(null);
 const isLoading = computed(() => favoritesStore.loading);
-
-function showLocationCardDisplay(location) {
-    selectedLocation.value = location;
-}
+const { openSpot } = useSpotSheet();
 
 // Visiteur non connecté (lien de partage) : uniquement la carte avec les points de la liste
 const loggedIn = computed(() => !!authStore.token);
@@ -127,7 +124,7 @@ const listName = computed(() => favoritesStore.locationsListItems.name || 'No Li
 <template>
   <template v-if="loggedIn">
     <Title :title="listName" :backgroundTransparent="false" />
-    <MapHeader class="small-header" />
+    <MapHeader />
 
     <!-- En-tête de liste : résumé + bouton d'exploration -->
     <div class="list-head" v-if="!isLoading && locationsListItems.length">
@@ -187,13 +184,7 @@ const listName = computed(() => favoritesStore.locationsListItems.name || 'No Li
         <p>This list is empty. Open a spot and tap Save to add it here.</p>
         <router-link to="/locations" class="ios-pill ios-pill--tint" @click="mapStore.open = true">Browse the map</router-link>
     </div>
-    <SpotGrid v-else class="favorites-containers" :items="locationsListItems" :stops="stops" @open-location="showLocationCardDisplay" />
-
-    <LocationCardDisplay 
-        v-if="selectedLocation" 
-        :location="selectedLocation" 
-        @close="selectedLocation = null"
-    />
+    <SpotGrid v-else class="favorites-containers" :items="locationsListItems" :stops="stops" @open-location="openSpot" />
   </template>
   <template v-else>
     <div class="share-chip">
@@ -205,10 +196,9 @@ const listName = computed(() => favoritesStore.locationsListItems.name || 'No Li
     <p v-else-if="sharedMissing && !isLoading" class="share-note">This list is private, or it doesn't exist anymore.</p>
     <!-- Vue liste (carte fermée) : les spots de la liste, fiche simplifiée au tap -->
     <div v-if="!mapStore.open && locationsListItems.length" class="guest-list">
-      <SpotGrid class="favorites-containers" :items="locationsListItems" @open-location="showLocationCardDisplay" />
+      <SpotGrid class="favorites-containers" :items="locationsListItems" @open-location="openSpot" />
     </div>
-    <LocationCardDisplay v-if="selectedLocation && !mapStore.open" :location="selectedLocation" @close="selectedLocation = null" />
-    <button v-if="locationsListItems.length" class="view-toggle view-toggle--guest" @click="mapStore.open = !mapStore.open" :aria-label="mapStore.open ? 'Show as list' : 'Show on map'">
+    <button v-if="locationsListItems.length" class="view-toggle view-toggle--guest" @click="crossfade(() => (mapStore.open = !mapStore.open))" :aria-label="mapStore.open ? 'Show as list' : 'Show on map'">
       <font-awesome-icon :icon="['fas', mapStore.open ? 'list-ul' : 'map-location-dot']" />
       {{ mapStore.open ? 'List' : 'Map' }}
     </button>

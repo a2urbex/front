@@ -5,7 +5,7 @@
       <span>Back</span>
     </button>
     <span v-else class="back-spacer"></span>
-    <h2 v-appear>{{ title }}</h2>
+    <h2>{{ title }}</h2>
     <button v-if="inPanel" class="panel-close" @click="router.push('/locations')" aria-label="Close panel">
       <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
     </button>
@@ -92,6 +92,13 @@ onBeforeUnmount(() => {
 
 const goBack = () => {
   if (!props.goHistory) return;
+  // fiche d'un point ouverte par-dessus (?spot=) : on la referme d'abord, puis on remonte comme d'habitude
+  const current = router.currentRoute.value;
+  if (current.query.spot && (window.history.state?.back || '').split(/[?#]/)[0] === current.path) {
+    const off = router.afterEach(() => { off(); goBack(); });
+    router.back();
+    return;
+  }
   const parent = parentOf(router.currentRoute.value.path);
   const prev = (window.history.state?.back || '').split(/[?#]/)[0];
   // Si la page précédente est le parent, on revient vraiment en arrière (pas d'empilement :

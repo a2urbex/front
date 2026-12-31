@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { startPageNav } from '@/utilities/pageNav'
 
 // AUTH
 import LoginForm from '@/components/LoginForm.vue'
@@ -72,7 +73,8 @@ const router = createRouter({
     },
     {
       path: '/locations',
-      component: LocationList
+      component: LocationList,
+      meta: { requiresAuth: true }
     },
     {
       path: '/location/:id',
@@ -86,8 +88,6 @@ const router = createRouter({
     {
       path: '/favorites/:id',
       component: FavoritesDetailView,
-      props: route => ({ id: route.params.id }),
-
       // public : un visiteur peut ouvrir une liste partagée par lien (l'API refuse les listes privées)
     },
     {
@@ -98,7 +98,6 @@ const router = createRouter({
     {
       path: '/profile/:id',
       component: Profile,
-      props: route => ({ id: route.params.id }),
       meta: { requiresAuth: true }
     },
     {
@@ -223,19 +222,7 @@ router.afterEach((to) => {
   meta.content = to.path === '/' ? 'index, follow' : 'noindex, nofollow'
 })
 
-// Chaque page repart du haut : sur iPhone, le défilement (parfois encore en élan) d'une longue page
-// restait appliqué à la suivante, plus courte, et n'affichait que du noir sous la barre de titre
-router.afterEach((to, from) => {
-  if (to.path === from.path) return
-  const reset = () => {
-    const el = document.querySelector('.content')
-    if (!el) return
-    el.style.overflowY = 'hidden' // coupe l'élan iOS
-    el.scrollTop = 0
-    requestAnimationFrame(() => { el.style.overflowY = '' })
-  }
-  reset()
-  requestAnimationFrame(reset) // une fois la nouvelle page montée
-})
+// Transitions de pages, défilement (haut de page à l'aller, retrouvé au retour), carte ou liste au retour
+startPageNav(router)
 
 export default router

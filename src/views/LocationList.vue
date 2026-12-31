@@ -7,6 +7,7 @@ import Filters from '@/components/Filters.vue';
 import MapHeader from '@/components/MapHeader.vue';
 import { useFilterStore } from '@/stores/filter';
 import { useSpotSheet } from '@/utilities/spotSheet';
+import { usePullRefresh } from '@/utilities/pullRefresh';
 
 const locationStore = useLocationStore();
 const mapStore = useMapStore();
@@ -14,6 +15,7 @@ const mapStore = useMapStore();
 const locationsList = computed(() => locationStore.locationsList);
 const isLoading = computed(() => locationStore.loading);
 const { openSpot } = useSpotSheet();
+usePullRefresh(() => locationStore.fetchLocations(1, locationStore.selectedFilters, false));
 
 // Aucun résultat : filtres trop serrés (on propose de les retirer) ou pays encore sans spot
 const filterStore = useFilterStore();

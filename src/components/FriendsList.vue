@@ -9,6 +9,7 @@ import { useUsersStore } from '@/stores/users';
 import { useAuthStore } from '@/stores/auth';
 import { toast } from 'vue3-toastify';
 import Title from '@/components/Title.vue';
+import { usePullRefresh } from '@/utilities/pullRefresh';
 
 // Amis : une recherche de personnes, quatre onglets (amis, demandes reçues, envoyées, activité), actions en feuille
 const profileStore = useProfileStore();
@@ -126,6 +127,8 @@ watch(sentinel, (el) => {
 onBeforeUnmount(() => io?.disconnect());
 
 watch(tab, (t) => { if (t === 'activity' && !feedLoaded.value) loadFeed(); });
+
+usePullRefresh(() => Promise.all([profileStore.getFriends(), usersStore.getAll(), tab.value === 'activity' && loadFeed()]));
 
 onMounted(() => {
   profileStore.getFriends().catch(() => {});

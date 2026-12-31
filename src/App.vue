@@ -7,6 +7,8 @@ import AddLocationComponent from '@/components/LocationAdd.vue';
 import PwaGate from '@/components/PwaGate.vue';
 import NotifyPrompt from '@/components/NotifyPrompt.vue';
 import OnSiteCard from '@/components/OnSiteCard.vue';
+import PullIndicator from '@/components/PullIndicator.vue';
+import { startPullRefresh } from '@/utilities/pullRefresh';
 import { useAuthStore } from '@/stores/auth';
 import { useExplorationStore } from '@/stores/exploration';
 import { usePositionStore } from '@/stores/position';
@@ -32,6 +34,7 @@ const positionStore = usePositionStore();
 startProximityAlerts();
 startViewportLock(router);
 startVisitSync();
+startPullRefresh();
 if (isDemo()) {
   document.body.classList.add('is-demo');
   const robots = document.createElement('meta');
@@ -134,6 +137,8 @@ const goToUpdate = async () => {
 
   <!-- Add Location -->
   <AddLocationComponent v-if="showAddLocation" @close="showAddLocation = false" />
+
+  <PullIndicator />
 
   <!-- Content -->
   <div class="content">

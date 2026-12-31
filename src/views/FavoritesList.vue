@@ -5,6 +5,7 @@ import Title from '@/components/Title.vue';
 import FavoritesEditor from '@/components/FavoritesEditor.vue';
 import { useFavoritesStore } from '@/stores/favorites';
 import { useExplorationStore } from '@/stores/exploration';
+import { usePullRefresh } from '@/utilities/pullRefresh';
 
 // Lists / Outings : lignes groupées iOS ; ⋯ ouvre les actions de la liste en feuille d'actions
 const favoritesStore = useFavoritesStore();
@@ -37,6 +38,7 @@ const subtitle = (f) => {
 };
 
 const load = () => favoritesStore.getList().catch(() => {});
+usePullRefresh(load);
 onMounted(load);
 </script>
 

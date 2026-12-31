@@ -17,6 +17,7 @@ import SpotGrid from '@/components/SpotGrid.vue';
 import MapHeader from '@/components/MapHeader.vue';
 import { useSpotSheet } from '@/utilities/spotSheet';
 import { crossfade } from '@/utilities/pageNav';
+import { usePullRefresh } from '@/utilities/pullRefresh';
 
 
 const route = useRoute();
@@ -82,6 +83,7 @@ onBeforeUnmount(() => {
     clearInterval(timer);
     document.removeEventListener('visibilitychange', silent);
 });
+usePullRefresh(() => refresh({ fresh: true }));
 
 const exploration = useExplorationStore();
 const listId = computed(() => route.params.id);

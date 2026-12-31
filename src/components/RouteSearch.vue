@@ -113,6 +113,16 @@ const edit = (f, value) => {
     }
   }, 300);
 };
+const swap = () => {
+  if (trip.loading) trip.abort();
+  locateId++;
+  locating.value = false;
+  stopPlaces();
+  setError('');
+  field.value = null;
+  [trip.from, trip.to] = [trip.to, trip.from];
+  text.value = { from: text.value.to, to: text.value.from };
+};
 const wipe = (f) => { edit(f, ''); inputs[f].value?.focus(); };
 
 const next = async (f) => {
@@ -277,13 +287,15 @@ onBeforeUnmount(() => {
       @keydown.tab="onTab"
     >
       <header class="trip-form__head">
-        <button type="button" class="trip-link" @click="cancel">Cancel</button>
+        <button v-if="!desk" type="button" class="trip-link" @click="cancel">Cancel</button>
         <h2 id="trip-title">Route search</h2>
+        <button v-if="desk" type="button" class="trip-round" aria-label="Close" @click="cancel"><font-awesome-icon :icon="['fas', 'xmark']" /></button>
       </header>
       <div class="trip-form__body">
         <div class="ios-section">
-          <div class="ios-group">
+          <div class="ios-group trip-ends">
             <div v-for="(label, f) in { from: 'Start', to: 'Destination' }" :key="f" class="ios-row ios-row--inset ios-field trip-field" :class="{ 'is-on': field === f }">
+              <span v-if="desk" class="trip-end-mark" aria-hidden="true">{{ f === 'from' ? 'A' : 'B' }}</span>
               <label class="ios-field__label" :for="`trip-${f}`">{{ label }}</label>
               <input
                 :id="`trip-${f}`"
@@ -296,7 +308,7 @@ onBeforeUnmount(() => {
                 :aria-activedescendant="field === f && active >= 0 && showOptions ? `trip-option-${active}` : undefined"
                 :aria-invalid="errorField === f"
                 :aria-describedby="error ? 'trip-error' : undefined"
-                placeholder="City"
+                :placeholder="desk ? label : 'City'"
                 autocomplete="off"
                 autocorrect="off"
                 spellcheck="false"
@@ -313,6 +325,9 @@ onBeforeUnmount(() => {
                 <font-awesome-icon :icon="['fas', 'map-location-dot']" />
               </button>
             </div>
+            <button v-if="desk" type="button" class="trip-swap" aria-label="Swap start and destination" title="Swap" @click="swap">
+              <font-awesome-icon :icon="['fas', 'arrow-right-arrow-left']" />
+            </button>
           </div>
           <p v-if="error" id="trip-error" class="trip-error" role="alert">{{ error }}</p>
         </div>
@@ -330,6 +345,7 @@ onBeforeUnmount(() => {
             :aria-selected="i === active"
             @click="pick(o)"
           >
+            <i v-if="desk" class="trip-option__icon" aria-hidden="true"><font-awesome-icon :icon="['fas', o.mine ? 'location-arrow' : 'location-dot']" /></i>
             <span>{{ o.mine && locating ? 'Locating…' : o.name }}</span>
             <small v-if="o.context">{{ o.context }}</small>
           </button>
@@ -378,8 +394,14 @@ onBeforeUnmount(() => {
           <h2 id="trip-result" ref="title" tabindex="-1">{{ trip.result.from.name }} → {{ trip.result.to.name }}</h2>
           <p role="status">{{ summary }}</p>
         </div>
-        <button type="button" class="trip-link" @click="trip.open()">Edit</button>
-        <button type="button" class="trip-link" @click="clear">Clear</button>
+        <template v-if="desk">
+          <button type="button" class="trip-round" aria-label="Edit route" title="Edit" @click="trip.open()"><font-awesome-icon :icon="['fas', 'pencil']" /></button>
+          <button type="button" class="trip-round" aria-label="Clear route" title="Clear" @click="clear"><font-awesome-icon :icon="['fas', 'xmark']" /></button>
+        </template>
+        <template v-else>
+          <button type="button" class="trip-link" @click="trip.open()">Edit</button>
+          <button type="button" class="trip-link" @click="clear">Clear</button>
+        </template>
       </div>
       <p v-if="!count && hint" class="trip-card__hint">{{ hint }}</p>
       <div v-if="count" class="trip-card__actions">

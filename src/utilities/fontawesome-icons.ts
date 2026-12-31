@@ -12,6 +12,7 @@ import {
   faLocationDot,
   faSatellite,
   faRoute,
+  faArrowRightArrowLeft,
   faDiamondTurnRight,
   faArrowUpFromBracket,
   faCircleUser,
@@ -92,6 +93,7 @@ import {
 library.add(
   faSatellite,
   faRoute,
+  faArrowRightArrowLeft,
   faLocationCrosshairs,
   faPalette,
   faCloudArrowDown,

@@ -1329,7 +1329,82 @@ body:not(.has-title) #map .map-ctrls { top: calc(12px + #{$sat}); }
 }
 @media (min-width: $md) {
   #map .trip-form, #map .trip-card { position: absolute; inset: 12px auto auto 56px; z-index: 9; width: 360px; height: auto; max-height: calc(100% - 24px); padding-top: 0; border-radius: 14px; background: $bg-2; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5); }
-  #map .trip-form { overflow: hidden; .ios-group { background: $bg-3; } .trip-option.is-on { background: #48484a; } }
+  #map :is(.trip-form, .trip-card) {
+    border-radius: 18px; background: color-mix(in srgb, #{$deskBg} 86%, transparent);
+    backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
+    box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 16px 44px rgba(0, 0, 0, 0.5);
+  }
+  #map .trip-round {
+    flex: none; display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1); color: $label-2; font-size: 13px; cursor: pointer;
+    &:hover { background: rgba(255, 255, 255, 0.18); color: $label; }
+  }
+  #map .trip-form {
+    overflow: hidden;
+    h2 { font: 700 20px/26px $font-body; letter-spacing: -0.01em; }
+    .ios-group { margin: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.07); }
+    .trip-form__head { display: flex; align-items: center; justify-content: space-between; height: auto; padding: 14px 14px 12px 18px; }
+    .trip-form__body { gap: 14px; padding: 0 14px 14px; }
+    .ios-section { margin: 0; }
+    .ios-footer { margin: 0; padding: 8px 4px 0; font-size: 12px; line-height: 16px; }
+    .trip-error { padding: 8px 4px 0; font-size: 13px; line-height: 18px; }
+
+    .trip-ends { position: relative; padding-right: 44px; }
+    .trip-ends::before { content: ''; position: absolute; z-index: 1; left: 22px; top: 36px; bottom: 36px; border-left: 2px dotted rgba(255, 255, 255, 0.3); }
+    .trip-field {
+      min-height: 46px; padding: 0 0 0 12px; gap: 10px; background: none;
+      & + .trip-field::before { left: 44px !important; right: 0; }
+      .ios-field__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      input { font-size: 15px !important; }
+    }
+    .trip-end-mark { flex: none; width: 22px; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); color: $label; font: 700 11px/22px $font-body; text-align: center; }
+    .trip-field.is-on .trip-end-mark { background: $primary; color: var(--on-tint); }
+    .trip-wipe { width: 30px; height: 34px; min-height: 0; margin: 0 !important; padding: 0; border-radius: 8px; color: $label-2; font-size: 14px; &:hover { color: $label; } }
+    .trip-field .trip-wipe + .trip-wipe { margin-left: -10px !important; }
+    .trip-swap {
+      position: absolute; right: 7px; top: 50%; display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; margin-top: -15px; padding: 0;
+      border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: $label; font-size: 12px; cursor: pointer;
+      svg { rotate: 90deg; }
+      &:hover { background: rgba(255, 255, 255, 0.18); }
+    }
+
+    .trip-option {
+      display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 10px; align-items: center; min-height: 48px; padding: 7px 12px; text-align: left;
+      &::before { left: 50px !important; }
+      &:hover, &.is-on { background: rgba(255, 255, 255, 0.1); }
+      span { font-size: 15px; line-height: 19px; }
+      small { grid-column: 2; max-width: none; font-size: 12px; line-height: 16px; }
+      &:has(small) .trip-option__icon { grid-row: span 2; }
+    }
+    .trip-option__icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: $label; font-size: 12px; }
+    .ios-row--link .trip-option__icon { background: #0a84ff; color: #fff; }
+    .trip-empty { padding: 14px; font-size: 14px; }
+
+    .trip-range { padding: 12px 14px 10px; }
+    .trip-range__head { font-size: 15px; b { color: $label; } }
+    .trip-range input[type='range'] {
+      height: 34px;
+      &::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -8px; }
+      &::-moz-range-thumb { width: 20px; height: 20px; }
+    }
+    .trip-range__ends { font-size: 11px; line-height: 14px; }
+    .trip-go { height: 44px; font-size: 15px; }
+  }
+  #map .trip-card {
+    h2 { font: 700 17px/22px $font-body; letter-spacing: -0.01em; }
+    .trip-card__top { padding: 14px; }
+    .trip-card__head { gap: 8px; }
+    .trip-card__text { padding-left: 4px; p { margin-top: 2px; font-size: 13px; line-height: 18px; } }
+    .trip-btn { height: 38px; font-size: 15px; }
+    .trip-card__list { padding: 6px; scrollbar-width: thin; }
+    .trip-row {
+      min-height: 60px; padding: 7px 8px; border-radius: 10px;
+      &:hover { background: rgba(255, 255, 255, 0.08); }
+      b { font-size: 15px; }
+      small { font-size: 12px; }
+    }
+    .trip-row__at { font-size: 12px; }
+  }
   // une page est ouverte dans le panneau de droite : pas la place pour deux
   body.desk-panel #map .trip-form, body.desk-panel #map .trip-card { display: none; }
 }

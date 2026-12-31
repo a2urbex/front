@@ -120,6 +120,7 @@ const contributor = computed(() => {
         <transition name="translate" mode="out-in" appear>
             <div class="location-card-display ld" :class="{ 'is-closing': closing }" v-swipe-close="{ close: () => $emit('close'), detents: true, start: detent, onDetent: (d) => (current = d) }" @animationend.self="closing && emit('close')">
                 <span class="ld-grabber"></span>
+                <span class="ld-more" aria-hidden="true"></span>
                 <!-- Partager / fermer : collés en haut de la fiche, toujours visibles même quand on fait défiler (notes…) -->
                 <div class="ld-float">
                     <div class="ld-media__buttons">
@@ -147,7 +148,7 @@ const contributor = computed(() => {
                         </p>
                     </header>
 
-                    <div class="ld-actions">
+                    <div class="ld-actions" data-peek>
                         <a class="ld-action ld-action--primary" :href="directionsUrl" target="_blank" rel="noopener" @click="openMapApp(directionsUrl, $event)">
                             <font-awesome-icon :icon="['fas', 'diamond-turn-right']" /><span>Directions</span>
                         </a>
@@ -159,7 +160,7 @@ const contributor = computed(() => {
                         <button v-else class="ld-action" @click="copyLink(location.id)"><font-awesome-icon :icon="['fas', 'link']" /><span>Link</span></button>
                     </div>
 
-                    <FieldStatus v-if="userId" :key="location.id" :item="location" @updated="onStatusUpdated" @removed="onRemoved" />
+                    <FieldStatus v-if="userId" data-peek :key="location.id" :item="location" @updated="onStatusUpdated" @removed="onRemoved" />
 
                     <!-- Notes privées : superusers (leur note) et admins (toutes) -->
                     <LocationNotes v-if="userId && !demo && authStore.userProfile?.isSuperUser" :key="`notes-${location.id}`" :location-id="location.id" />

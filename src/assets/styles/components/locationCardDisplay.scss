@@ -425,6 +425,14 @@
   }
 }
 .ld-grabber { display: none; @media (max-width: $md) { display: block; position: absolute; z-index: 3; top: 6px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgba(255, 255, 255, 0.55); } }
+.ld-more {
+  display: none;
+  @media (max-width: $md) {
+    display: block; position: absolute; z-index: 3; left: 0; right: 0; top: calc(var(--peek, 50dvh) - 72px); height: 72px; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.55) 60%, rgba(0, 0, 0, 0.9)); opacity: 0; transition: opacity var(--motion-base) var(--ease-out);
+  }
+}
+.ld[data-detent='medium']:not([data-dragging]) .ld-more { opacity: 1; }
 .ld-media {
   position: relative; height: 38vh; min-height: 220px; max-height: 360px; background: $bg-3; overflow: hidden;
   @media (max-width: $md) { height: clamp(130px, 26dvh, 240px); min-height: 0; }

@@ -28,7 +28,15 @@ export default {
     let detent = el._swipe.detents ? el._swipe.start || 'large' : null;
     let base = 0, samples = [];
 
-    const mediumOffset = () => Math.max(0, el.offsetHeight - Math.round(window.innerHeight * 0.5));
+    // moitié d'écran, ou plus s'il le faut pour montrer [data-peek] en entier, avec la place du dégradé dessous
+    const peekHeight = () => {
+      const min = window.innerHeight * 0.5;
+      const peek = [...el.querySelectorAll('[data-peek]')].at(-1);
+      if (!peek) return Math.round(min);
+      const bottom = peek.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop;
+      return Math.round(Math.min(Math.max(min, bottom + 48), window.innerHeight * 0.75));
+    };
+    const mediumOffset = () => Math.max(0, el.offsetHeight - peekHeight());
     const hasMedium = () => mediumOffset() > 40;
     const offsetOf = (d) => (d === 'medium' && hasMedium() ? mediumOffset() : 0);
     const setDetent = (d, animate) => {
@@ -37,7 +45,10 @@ export default {
       const changed = d !== detent;
       detent = d;
       el.dataset.detent = d;
-      if (d === 'medium') el.scrollTop = 0;
+      if (d === 'medium') {
+        el.scrollTop = 0;
+        el.style.setProperty('--peek', `${peekHeight()}px`);
+      }
       el.style.transition = animate ? EASE : 'none';
       el.style.transform = offsetOf(d) ? `translateY(${offsetOf(d)}px)` : '';
       if (changed || !animate) el._swipe.onDetent?.(d);
@@ -74,6 +85,7 @@ export default {
         if (e.cancelable) e.preventDefault();
         if (ay < 6) return;
         state = 'drag';
+        el.dataset.dragging = '';
         startY = y;
         startT = Date.now();
         base = detent ? offsetOf(detent) : 0;
@@ -91,6 +103,7 @@ export default {
     const end = () => {
       if (state !== 'drag') { state = 'idle'; return; }
       state = 'idle';
+      delete el.dataset.dragging;
       if (detent) {
         const [t0, y0] = samples[0] || [startT, startY];
         const [t1, y1] = samples[samples.length - 1] || [Date.now(), startY];
@@ -116,12 +129,15 @@ export default {
     el.addEventListener('touchend', end);
     el.addEventListener('touchcancel', end);
     window.addEventListener('resize', relayout);
+    const grown = new ResizeObserver(() => { if (detent === 'medium' && state !== 'drag' && el.style.getPropertyValue('--peek') !== `${peekHeight()}px`) setDetent('medium', true); });
+    if (detent && el.querySelector('.ld-body')) grown.observe(el.querySelector('.ld-body'));
     el._swipeOff = () => {
       el.removeEventListener('touchstart', start);
       el.removeEventListener('touchmove', move);
       el.removeEventListener('touchend', end);
       el.removeEventListener('touchcancel', end);
       window.removeEventListener('resize', relayout);
+      grown.disconnect();
     };
   },
   updated(el, binding) {

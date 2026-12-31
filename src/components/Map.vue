@@ -716,13 +716,15 @@ watch(spotId, async (id) => {
   } catch {}
 }, { immediate: true })
 // Fiche à mi-hauteur : le point reste visible au-dessus d'elle
-watch(sheetSpot, (spot) => {
+watch(sheetSpot, async (spot) => {
   if (!spot || !mapStore.open) return clearSelection()
   selectMarker(spot)
   const lat = Number(spot.lat)
   const lon = Number(spot.lon)
+  await nextTick()
+  const peek = parseInt(document.querySelector('.location-card-display.ld')?.style.getPropertyValue('--peek')) || window.innerHeight * 0.5
   if (map && sheetDetent.value === 'medium' && Number.isFinite(lat) && Number.isFinite(lon)) {
-    map.panInside([lat, lon], { paddingTopLeft: [40, 120], paddingBottomRight: [40, Math.round(window.innerHeight * 0.5) + 40] })
+    map.panInside([lat, lon], { paddingTopLeft: [40, 120], paddingBottomRight: [40, Math.round(peek) + 40] })
   }
 })
 

@@ -130,6 +130,12 @@ export const useMapStore = defineStore('Map', {
       }
       if (this.type === 'location' && this.globalCache.key) this.globalCache = { ...this.globalCache, list: markRaw([...this.locations]) };
     },
+    // Suppression en masse : les points gardés en mémoire et sur l'appareil sont relus au prochain affichage
+    dropSpots() {
+      this.globalCache = { key: null, list: null };
+      this.locations = [];
+      return bigSet('spots', null);
+    },
     // Liste relue : la carte affiche exactement les mêmes points, sans se redessiner si rien n'a changé
     syncFavorite(id, list) {
       if (this.type !== 'favorite' || this.typeId !== id) return;

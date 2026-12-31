@@ -22,6 +22,7 @@ const SECTIONS = [
             { to: '/admin/pinterest', label: 'Pinterest', icon: 'thumbtack' },
             { to: '/admin/imports', label: 'KML imports', icon: 'map-location-dot' },
             { to: '/admin/dedup', label: 'Deduplication', icon: 'layer-group' },
+            { to: '/admin/remove', label: 'Location remover', icon: 'trash' },
             { to: '/admin/sources', label: 'Sources', icon: 'database' },
         ],
     },

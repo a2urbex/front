@@ -16,6 +16,8 @@ import ImagePlaceholder from './ImagePlaceholder.vue';
 import FieldStatus from './FieldStatus.vue';
 import LocationNotes from './LocationNotes.vue';
 import ImageSlider from './ImageSlider.vue';
+import SatelliteView from './SatelliteView.vue';
+import { hasSatellite } from '@/utilities/satellite';
 import { usePositionStore } from '@/stores/position';
 import { desktopQuery } from '@/utilities/deskPanel';
 import { useExplorationStore } from '@/stores/exploration';
@@ -27,6 +29,7 @@ const props = defineProps({
 const current = ref(props.detent);
 
 const imageError = ref(false);
+const noSatellite = ref(false);
 const avatarBroken = ref(false);
 const position = usePositionStore();
 // Statut terrain : l'objet vient de la liste du store, on le met à jour en place
@@ -130,6 +133,7 @@ const contributor = computed(() => {
                         <ImageSlider :images="[location.image, location.image_maps]" />
                     </div>
                     <img v-else-if="!imageError && (location.image || location.image_maps)" :src="location.image || location.image_maps" alt="" @error="handleImageError">
+                    <SatelliteView v-else-if="hasSatellite(location) && !noSatellite" :location="location" :zoom="18" credit @unavailable="noSatellite = true" />
                     <ImagePlaceholder v-else />
                 </div>
 

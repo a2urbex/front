@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
-import ImagePlaceholder from './ImagePlaceholder.vue';
+import SatelliteView from './SatelliteView.vue';
+import { hasSatellite } from '@/utilities/satellite';
 import { useRoute } from 'vue-router';
 import { usePositionStore } from '@/stores/position';
 import { useExplorationStore } from '@/stores/exploration';
@@ -21,7 +22,7 @@ const distance = computed(() =>
 );
 const imageError = ref(false);
 const imageLoading = ref(true);
-
+const noSatellite = ref(false);
 
 const isFavorite = computed(() => Array.isArray(props.location?.fids) && props.location.fids.length > 0);
 
@@ -55,6 +56,7 @@ const openLocationCardDisplay = () => {
                     :style="{ opacity: imageLoading ? 0 : 1 }"
                 >
             </template>
+            <SatelliteView v-else-if="hasSatellite(location) && !noSatellite" :location="location" @unavailable="noSatellite = true" />
             <span v-else class="spot-card__empty"><font-awesome-icon :icon="['fas', 'image']" /></span>
 
             <span v-if="stop" class="spot-card__stop" :aria-label="`Stop ${stop}`">{{ stop }}</span>

@@ -2,11 +2,13 @@
 import { ref, onMounted } from 'vue';
 import { toast } from 'vue3-toastify';
 import Title from '@/components/Title.vue';
+import { isMobile } from '@/utilities/pwa';
 import { request } from '@/services/api';
 import { enablePush, disablePush, pushSupported, resetPush } from '@/services/push';
 
 // Tout ce qui touche aux notifications, au même endroit : appareil, canaux, test, réinitialisation
 const TOAST = { position: toast.POSITION.TOP_CENTER, theme: 'dark' };
+const SETTINGS = isMobile() ? 'phone settings' : 'browser settings';
 const prefs = ref([]);
 const pushOn = ref(false);
 const permission = ref(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
@@ -25,7 +27,7 @@ const togglePush = async () => {
     busy.value = 'device';
     try {
         if (pushOn.value) await disablePush();
-        else if (!(await enablePush())) toast.error(Notification.permission === 'denied' ? 'Notifications are blocked for this app in the phone settings.' : 'Notifications were not allowed.', { ...TOAST, autoClose: 5000 });
+        else if (!(await enablePush())) toast.error(Notification.permission === 'denied' ? `Notifications are blocked for this app in the ${SETTINGS}.` : 'Notifications were not allowed.', { ...TOAST, autoClose: 5000 });
     } catch (e) {
         toast.error(e.message, { ...TOAST, autoClose: 5000 });
     } finally {
@@ -54,7 +56,7 @@ const testPush = async () => {
 const reset = async () => {
     busy.value = 'reset';
     try {
-        if (!(await resetPush())) throw new Error(Notification.permission === 'denied' ? 'Notifications are blocked for this app. Allow them in the phone settings, then try again.' : 'Notifications were not allowed.');
+        if (!(await resetPush())) throw new Error(Notification.permission === 'denied' ? `Notifications are blocked for this app. Allow them in the ${SETTINGS}, then try again.` : 'Notifications were not allowed.');
         toast.success('Notifications re-registered on this device.', TOAST);
     } catch (e) {
         toast.error(e.message, { ...TOAST, autoClose: 6000 });
@@ -64,7 +66,7 @@ const reset = async () => {
     }
 };
 
-const STATE = { granted: 'Allowed', denied: 'Blocked in phone settings', default: 'Not asked yet', unsupported: 'Not supported here' };
+const STATE = { granted: 'Allowed', denied: `Blocked in ${SETTINGS}`, default: 'Not asked yet', unsupported: 'Not supported here' };
 
 onMounted(load);
 </script>

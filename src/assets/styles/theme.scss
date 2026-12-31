@@ -473,7 +473,7 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
 .header-desktop .filter__results { padding: 6px 10px 8px !important; font-size: 12px !important; }
 // compteur toujours masqué sur ordinateur (d-none) : espace gardé qu'il soit chargé ou non
 .header-desktop .filter__filters .filter__group ~ .filter__clear { margin-top: 8px !important; }
-.header-desktop .filter__clear { height: 32px !important; margin: 0 !important; border-radius: 8px !important; font-size: 14px !important; }
+.header-desktop .filter__clear { height: 32px !important; line-height: 32px !important; margin: 0 !important; border-radius: 8px !important; font-size: 14px !important; }
 // Suggestions de recherche dans la barre latérale : mêmes tailles que les lignes de filtres, région sous le nom
 .header-desktop .filter__suggest { gap: 4px; padding-bottom: 8px; }
 .header-desktop .filter__suggest-head { margin: 6px 0 0; padding: 0 10px; font: 600 11px $font-body; color: $label-3; letter-spacing: 0.04em; }

@@ -110,7 +110,7 @@ const buildIcon = (item) => L.divIcon({
 // Clusters : carré à bords francs avec le compte en mono
 const clusterIcon = (c) => {
   const n = c.getChildCount()
-  const size = n < 10 ? 26 : n < 100 ? 32 : n < 1000 ? 38 : 44
+  const size = n < 10 ? 20 : n < 100 ? 24 : n < 1000 ? 28 : 32
   return L.divIcon({ html: `<span>${n >= 1000 ? `${(n / 1000).toFixed(n < 10000 ? 1 : 0)}k` : n}</span>`, className: 'map-cluster', iconSize: [size, size] })
 }
 
@@ -139,8 +139,17 @@ const viewKey = () => `${mapStore.type}:${mapStore.typeId}`
 const views = new Map()
 let resizeObs = null
 const done = new WeakSet()
-// Vue large : regroupement franc (fluidité). De près : seulement les pastilles (24 px) qui se chevauchent vraiment
-const clusterRadius = (zoom) => (zoom <= 8 ? 38 : zoom === 9 ? 28 : zoom <= 11 ? 18 : 10)
+// Vue large : beaucoup de petits groupes, juste assez espacés pour rester lisibles. De près : seulement les pastilles (24 px) qui se chevauchent vraiment
+const clusterRadius = (zoom) => (zoom <= 9 ? 22 : zoom <= 11 ? 16 : 10)
+// Pastille posée sur un vrai point du groupe, pas sur sa moyenne : c'est ce point que markercluster espace, donc elles ne se recouvrent plus
+const recalculate = L.MarkerCluster.prototype._recalculateBounds
+if (!recalculate.spaced) {
+  L.MarkerCluster.prototype._recalculateBounds = function () {
+    recalculate.call(this)
+    if (this._cLatLng && this._latlng) this._latlng = this._cLatLng
+  }
+  L.MarkerCluster.prototype._recalculateBounds.spaced = true
+}
 const newCluster = () => {
   const c = L.markerClusterGroup({
     chunkedLoading: true,

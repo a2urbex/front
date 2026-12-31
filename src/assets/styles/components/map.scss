@@ -518,11 +518,12 @@
     justify-content: center;
     border-radius: 50% !important;
     background: $bg-3;
-    border: 1.5px solid rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.22);
     color: $label;
-    font: 600 13px $font-body;
+    font: 600 11px $font-body;
+    letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
   }
 
   /* --- Loader "radar" pendant le chargement des points --- */

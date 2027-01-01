@@ -7,7 +7,7 @@ import { useFavoritesStore } from '@/stores/favorites';
 import { useExplorationStore } from '@/stores/exploration';
 import { usePullRefresh } from '@/utilities/pullRefresh';
 
-// Lists / Outings : lignes groupées iOS ; ⋯ ouvre les actions de la liste en feuille d'actions
+// Lists / Explorations : lignes groupées iOS ; ⋯ ouvre les actions de la liste en feuille d'actions
 const favoritesStore = useFavoritesStore();
 const exploration = useExplorationStore();
 const route = useRoute();
@@ -24,7 +24,7 @@ const all = computed(() => {
 });
 const running = computed(() => all.value.filter((f) => f.status === 'in_progress'));
 const others = computed(() => {
-    // Outings = historique : listes déjà explorées ; Lists = tout sauf l'exploration en cours
+    // Explorations = historique : listes déjà explorées ; Lists = tout sauf l'exploration en cours
     if (isOutings.value) return all.value.filter((f) => f.status === 'finished');
     return all.value.filter((f) => f.status !== 'in_progress');
 });
@@ -43,11 +43,11 @@ onMounted(load);
 </script>
 
 <template>
-    <Title :title="isOutings ? 'Outings' : 'Lists'" />
+    <Title :title="isOutings ? 'Explorations' : 'Lists'" />
     <div class="ios-page lists-page" :class="{ 'is-arriving': arriving }">
         <label class="ios-search" for="lists-search">
             <font-awesome-icon :icon="['fas', 'magnifying-glass']" />
-            <input id="lists-search" v-model="query" type="search" :placeholder="isOutings ? 'Search outings' : 'Search lists'" autocomplete="off" />
+            <input id="lists-search" v-model="query" type="search" :placeholder="isOutings ? 'Search explorations' : 'Search lists'" autocomplete="off" />
         </label>
 
         <div v-if="isLoading && !favoritesStore.locationsList?.length" class="ios-group" aria-hidden="true">
@@ -84,7 +84,7 @@ onMounted(load);
                     <button class="list-row__more" @click="sheetFor = f" aria-label="List actions"><font-awesome-icon :icon="['fas', 'ellipsis']" /></button>
                 </div>
             </div>
-            <p class="ios-footer" v-if="!isOutings">Open a list and tap Start exploration to head out with it.</p>
+            <p class="ios-footer" v-if="!isOutings">Open a list, then tap Start exploration.</p>
         </section>
 
         <div v-if="!isLoading && favoritesStore.failed && !all.length && !query" class="empty-state">
@@ -95,7 +95,7 @@ onMounted(load);
         <div v-else-if="!isLoading && !running.length && !others.length" class="empty-state">
             <font-awesome-icon v-if="!query" :icon="['fas', isOutings ? 'compass' : 'heart']" class="empty-state__icon" />
             <p v-if="query">No list matches "{{ query }}".</p>
-            <p v-else-if="isOutings">No outing yet. Open a list and tap Start exploration to head out with it.</p>
+            <p v-else-if="isOutings">No exploration yet. Open a list, then tap Start exploration.</p>
             <p v-else>No list yet. Open a spot and tap Save to start your first list.</p>
             <router-link v-if="!query" :to="isOutings ? '/favorites' : '/locations'" class="ios-pill ios-pill--tint">{{ isOutings ? 'See my lists' : 'Browse spots' }}</router-link>
         </div>

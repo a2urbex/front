@@ -8,7 +8,7 @@ import { useExplorationStore } from '@/stores/exploration';
 import ExplorationBar from '@/components/ExplorationBar.vue';
 import DemoBanner from '@/components/DemoBanner.vue';
 
-// Barre d'onglets iOS (Explore / Lists / Outings / Profile). Le menu latéral est remplacé par l'onglet Profil (/me).
+// Barre d'onglets iOS (Explore / Lists / Explorations / Profile). Le menu latéral est remplacé par l'onglet Profil (/me).
 const authStore = useAuthStore();
 const router = useRouter();
 const mapStore = useMapStore();
@@ -61,7 +61,7 @@ const toTop = (path) => {
         <font-awesome-icon :icon="['fas', 'list-ul']" /><span>Lists</span>
       </router-link>
       <router-link class="bottom-nav__tab" :class="{ on: tab === 'outings' }" :to="{ path: '/favorites', query: { view: 'outings' } }" @click="toTop('/favorites?view=outings')">
-        <font-awesome-icon :icon="['fas', 'calendar-days']" /><span>Outings</span>
+        <font-awesome-icon :icon="['fas', 'calendar-days']" /><span>Explorations</span>
       </router-link>
       <router-link class="bottom-nav__tab" :class="{ on: tab === 'profile' }" to="/me" @click="toTop('/me')">
         <img v-if="avatar && !avatarBroken" :src="avatar" class="bottom-nav__avatar" alt="" @error="avatarBroken = true" />

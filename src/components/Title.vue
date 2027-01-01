@@ -67,7 +67,7 @@ const showBackButton = computed(() => {
   return !asSidebarRoot.value;
 });
 
-// Pages racines des onglets (Lists, Outings, Profile) : grand titre iOS qui se réduit au défilement
+// Pages racines des onglets (Lists, Explorations, Profile) : grand titre iOS qui se réduit au défilement
 const LARGE = ['/favorites', '/me'];
 const isLarge = computed(() => LARGE.includes(router.currentRoute.value.path) || asSidebarRoot.value);
 const scrolled = ref(false);

@@ -6,7 +6,7 @@ import { request } from '@/services/api'
 
 const CHANNELS = [
   { key: 'users_news', label: 'New spots (admins, superusers)' },
-  { key: 'outings', label: 'Outings' },
+  { key: 'outings', label: 'Explorations' },
   { key: 'admin_system', label: 'System (admins)' },
 ]
 

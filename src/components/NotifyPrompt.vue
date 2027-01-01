@@ -37,7 +37,7 @@ const dismiss = () => {
         <span class="notify-prompt__icon" aria-hidden="true"><font-awesome-icon :icon="['fas', 'bell']" /></span>
         <div class="notify-prompt__text">
           <b id="notify-title">Turn on notifications</b>
-          <span>Get told about new spots and outings with your friends.</span>
+          <span>Get told about new spots and explorations with your friends.</span>
         </div>
       </div>
       <div class="notify-prompt__actions">

@@ -286,7 +286,7 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
   input::placeholder { color: $label-2; }
 }
 
-// --- Lignes de liste (Lists / Outings) ---
+// --- Lignes de liste (Lists / Explorations) ---
 .lists-page { gap: 22px; }
 .list-row { padding: 0 !important; gap: 0 !important; }
 .list-row + .list-row::before { left: 64px !important; }

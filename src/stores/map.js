@@ -13,7 +13,7 @@ let wanted = null;
 let view = null; // cadre affiché par la carte : { bbox, zoom }
 let waiting = null; // filtres demandés avant que la carte ait un cadre
 
-// Carte générale : les cadres déjà chargés restent en mémoire et se complètent à l'écran (le plus adapté au zoom
+// Aucun pays choisi : les cadres déjà chargés restent en mémoire et se complètent à l'écran (le plus adapté au zoom
 // d'abord, les autres autour). Au dézoom ou en glissant, rien ne disparaît pendant que le serveur répond.
 // Cadre : { key, bbox, zoom, at, whole, points, list } ; whole = tous ses spots, valable à tous les zooms ; points = [lat, lon, n, spot ou icône]
 const MAX_FRAMES = 12;
@@ -148,8 +148,8 @@ export const useMapStore = defineStore('Map', {
           this.locations = list;
         }
 
-        // la frise des dates rejoue les points un par un : elle a besoin du pays entier
-        const framed = Array.isArray(filtersSnapshot.countries) && (!filtersSnapshot.countries.length || !(this.dateFrom || this.dateTo || isDemo()));
+        // un pays choisi est chargé en entier, ses clusters restent justes à tous les zooms ; sans pays, seul le cadre affiché est demandé
+        const framed = filtersSnapshot.countries?.length === 0;
         if (this.type === 'location' && !useTripStore().result && !this.zone && framed) return await this.loadWorld(filtersSnapshot, force);
         if (this.world) { this.world = null; this.locations = []; }
         wanted = null;
@@ -202,7 +202,7 @@ export const useMapStore = defineStore('Map', {
         this.loading = false;
       }
     },
-    // Seul le cadre affiché est demandé (avec une marge), un pays ou la base entière ne passent jamais
+    // Seul le cadre affiché est demandé (avec une marge), la base entière ne passe jamais
     async loadWorld(filters = this.loaded.filters, force = false) {
       waiting = view ? null : filters;
       if (!view) return;

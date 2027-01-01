@@ -1,18 +1,15 @@
 import L from 'leaflet';
 import { icon as faIcon } from '@fortawesome/fontawesome-svg-core';
 
-// Groupes et pastilles de la carte générale, dessinés sur un seul canvas : aucun élément HTML par groupe ni par spot,
+// Carte sans pays choisi : groupes et pastilles dessinés sur un seul canvas : aucun élément HTML par groupe ni par spot,
 // c'est ce qui faisait ramer les téléphones.
 // Un spot = [lat, lon, n, quoi] ; quoi = le spot complet, l'icône de son type, ou rien. n > 1 : plusieurs spots au même endroit.
 
 const MAX_PIXELS = 12e6; // au-delà, iOS peut refuser le canvas
 const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
-// La couleur dit combien il y a de spots, la taille varie peu pour laisser voir la carte
-const HEAT = [[1000, '#ff375f'], [200, '#ff7a1a'], [20, '#ffb01f'], [0, '#2fb5c7']];
 export const groupLook = (n) => ({
-  color: HEAT.find(([min]) => n >= min)[1],
-  size: Math.round(20 + Math.min(1, Math.log10(n) / 3.3) * 11),
+  size: n < 10 ? 20 : n < 100 ? 24 : n < 1000 ? 28 : 32,
   label: n >= 1000 ? `${(n / 1000).toFixed(n < 10000 ? 1 : 0)}k` : String(n),
 });
 // Vue large : beaucoup de petits groupes, juste assez espacés pour rester lisibles. De près : seulement ce qui se chevauche vraiment
@@ -35,19 +32,19 @@ const sprite = (key, size, paint) => {
 const disc = (ctx, r, color) => { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); };
 
 // Même dessin que .map-cluster (map.scss), sans le nombre
-const groupSprite = (size, color) => sprite(`group:${size}:${color}`, size + 20, (ctx) => {
+const groupSprite = (size) => sprite(`group:${size}`, size + 20, (ctx) => {
   const r = size / 2;
   ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-  ctx.shadowBlur = 12;
-  ctx.shadowOffsetY = 4;
-  disc(ctx, r, '#fff');
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
+  disc(ctx, r, '#2c2c2e');
   ctx.restore();
-  disc(ctx, r - 1.5, color);
-  const light = ctx.createLinearGradient(0, -r, 0, r);
-  light.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
-  light.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  disc(ctx, r - 1.5, light);
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 0.5, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
 });
 
 // Même dessin que .map-dot (map.scss)
@@ -200,11 +197,11 @@ export const SpotCanvas = L.Renderer.extend({
       const x = this._x[g.i] * scale - origin.x, y = this._y[g.i] * scale - origin.y;
       if (out(x, y, PIN / 2)) continue;
       if (g.n === 1) { pin(g.i, x, y); continue; }
-      const { size, color, label } = groupLook(g.n);
+      const { size, label } = groupLook(g.n);
       const side = size + 20;
-      ctx.drawImage(groupSprite(size, color), x - side / 2, y - side / 2, side, side);
-      ctx.font = `700 10px ${FONT}`;
-      ctx.fillStyle = '#14100a';
+      ctx.drawImage(groupSprite(size), x - side / 2, y - side / 2, side, side);
+      ctx.font = `600 11px ${FONT}`;
+      ctx.fillStyle = '#fff';
       ctx.fillText(label, x, y + 0.5);
     }
     if (!this._spread) return;

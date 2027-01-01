@@ -97,25 +97,24 @@ const typeColor = (item) => {
   if (TYPE_COLORS[k]) return TYPE_COLORS[k]
   let h = 0
   for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) | 0
-  return k ? FALLBACK[Math.abs(h) % FALLBACK.length] : '#d97f06'
+  return k ? FALLBACK[Math.abs(h) % FALLBACK.length] : '#636366'
 }
 
-const buildIcon = (item, extra) => L.divIcon({
+const buildIcon = (item) => L.divIcon({
   html: `<span class="map-dot" style="--c:${typeColor(item)}">${glyph(item.categoryIcon)}</span>`
     + (statusEmoji(item) ? `<span class="map-pin-status">${statusEmoji(item)}</span>` : '')
     + (isActiveList.value ? `<span class="map-pin-dist">${position.labelTo(item)}</span>` : ''),
-  className: ['map-pin', extra, isNew(item) && 'map-pin--new', item.status === 'invalid' && 'map-pin--invalid'].filter(Boolean).join(' '),
+  className: ['map-pin', isNew(item) && 'map-pin--new', item.status === 'invalid' && 'map-pin--invalid'].filter(Boolean).join(' '),
   iconSize: [24, 24],
   iconAnchor: [12, 12],
 })
 
-// Groupes des listes (la carte générale dessine les mêmes sur son canvas)
 const clusterIcon = (c) => {
-  const { size, color, label } = groupLook(c.getChildCount())
-  return L.divIcon({ html: `<span style="--c:${color}">${label}</span>`, className: 'map-cluster', iconSize: [size, size] })
+  const { size, label } = groupLook(c.getChildCount())
+  return L.divIcon({ html: `<span>${label}</span>`, className: 'map-cluster', iconSize: [size, size] })
 }
 
-let loneMarker = null // spot de la carte générale : dessiné sur le canvas, il n'a pas de pastille HTML, on la pose le temps de la fiche
+let loneMarker = null // carte sans pays choisi : le spot est dessiné sur le canvas, il n'a pas de pastille HTML, on la pose le temps de la fiche
 const clearSelection = () => {
   loneMarker?.remove()
   loneMarker = null
@@ -175,7 +174,7 @@ const neutralize = (c) => {
   c._refreshClustersIcons = noop
   c._topClusterLevel = { _recalculateBounds: noop, _recursivelyAddChildrenToMap: noop }
 }
-// Spot touché sur la carte générale : le serveur n'envoie parfois que sa position, on lui demande alors le reste
+// Carte sans pays choisi (canvas). Spot touché : le serveur n'envoie parfois que sa position, on lui demande alors le reste
 const openDot = async ([lat, lon, n, what]) => {
   if (what?.id) return displayOverlay(what)
   const spot = await mapStore.spotAt(lat, lon)
@@ -202,8 +201,7 @@ const renderSpots = () => {
   if (!map) return
   if (!spotCanvas) spotCanvas = new SpotCanvas({ look: pinLook }).addTo(map)
   const clip = mapStore.clipTo
-  const all = isList() ? [] : mapStore.world?.points || (mapStore.locations || []).map((l) => [Number(l.lat), Number(l.lon), 1, l])
-  const spots = all.filter((d) => Number.isFinite(d[0]) && Number.isFinite(d[1]) && !(clip && d[3]?.dateAdd && Date.parse(d[3].dateAdd) > clip))
+  const spots = (mapStore.world?.points || []).filter((d) => !(clip && d[3]?.dateAdd && Date.parse(d[3].dateAdd) > clip))
   spotCanvas.setSpots(spots, { main: clip ? null : mapStore.world?.main })
 }
 // Jeux de points déjà dessinés (carte globale, liste) : remis tels quels au retour, sans tout redessiner
@@ -211,8 +209,8 @@ let layerCache = []
 let shown = null
 const renderMarkers = (force = false) => {
   if (!map || !cluster) return
-  // carte générale : tout est sur le canvas
-  if (!isList()) {
+  // aucun pays choisi : tout est sur le canvas
+  if (mapStore.world) {
     if (position.pos && !target) onFix(position.pos)
     if (!shown) return sheetSpot.value && selectMarker(sheetSpot.value)
     map.removeLayer(cluster)
@@ -761,8 +759,8 @@ watch(() => mapStore.open, async (open) => {
   }
 }, { immediate: true });
 
-watch(() => [mapStore.locations, mapStore.clipTo], () => renderMarkers());
-watch(() => [mapStore.world, mapStore.locations, mapStore.clipTo], renderSpots);
+watch(() => [mapStore.world, mapStore.locations, mapStore.clipTo], () => renderMarkers());
+watch(() => [mapStore.world, mapStore.clipTo], renderSpots);
 
 watch(() => locationStore.selectedFilters, async () => {
   if (mapStore.open && canLoad()) mapStore.getMapLocations();

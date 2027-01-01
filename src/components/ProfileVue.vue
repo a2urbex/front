@@ -1,4 +1,5 @@
 <script setup>
+import { copyText } from '@/utilities/copyText';
 import { apiImage } from '@/utilities/apiImage';
 import { onMounted, computed, ref } from 'vue';
 import Title from '@/components/Title.vue';
@@ -124,7 +125,7 @@ onMounted(async () => {
 // COPY LINK
 const copyLink = () => {
   const url = `${window.location.origin}/profile/${id}`;
-  navigator.clipboard.writeText(url).then(() => {
+  copyText(url).then(() => {
       toast.success('Link copied to clipboard!', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });
   }).catch(err => {
       toast.error('Failed to copy link', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });

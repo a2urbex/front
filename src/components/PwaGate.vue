@@ -1,4 +1,5 @@
 <script setup>
+import { copyText } from '@/utilities/copyText';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { toast } from 'vue3-toastify';
@@ -26,11 +27,14 @@ const install = async () => {
   toast.success(`Installed. Open a2urbex from your ${isMobile() ? 'home screen' : 'apps'}.`, { position: toast.POSITION.TOP_CENTER, theme: 'dark' });
 };
 
+const pageUrl = window.location.href;
+const copyState = ref('');
 const copyLink = async () => {
   try {
-    await navigator.clipboard.writeText(window.location.href);
-    toast.success('Link copied', { position: toast.POSITION.TOP_CENTER, autoClose: 1200, theme: 'dark' });
-  } catch {}
+    await copyText(pageUrl);
+    copyState.value = 'done';
+    setTimeout(() => { copyState.value = ''; }, 2500);
+  } catch { copyState.value = 'failed'; }
 };
 
 const close = () => { installOpen.value = false; };
@@ -61,7 +65,8 @@ const escape = () => {
           <li><span class="pwa-gate__num">1</span><span class="pwa-gate__step">Tap <b>Copy link</b> below.</span></li>
           <li><span class="pwa-gate__num">2</span><span class="pwa-gate__step">Open <b>{{ ios ? 'Safari' : 'Chrome' }}</b> and paste it in the address bar.</span></li>
         </ol>
-        <button class="pwa-gate__btn" @click="copyLink">Copy link</button>
+        <button class="pwa-gate__btn" aria-live="polite" @click="copyLink">{{ copyState === 'done' ? 'Link copied' : 'Copy link' }}</button>
+        <p v-if="copyState === 'failed'" class="pwa-gate__text pwa-gate__url">Press and hold to copy: <b>{{ pageUrl }}</b></p>
       </template>
 
       <template v-else-if="variant === 'ios'">
@@ -120,6 +125,7 @@ const escape = () => {
 <style lang="scss">
 @use '@/assets/styles/base.scss' as *;
 
+.pwa-gate__url b { user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
 // Installation de l'app : feuille sombre arrondie, étapes en liste groupée, comme le reste de l'app
 .pwa-gate {
   position: fixed; inset: 0; z-index: 3000; display: flex; align-items: flex-end;

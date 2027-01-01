@@ -1,4 +1,5 @@
 <script setup>
+import { copyText } from '@/utilities/copyText';
 import { ref } from 'vue';
 import { useFavoritesStore } from '@/stores/favorites';
 import FavoritesFriend from './FavoriteFriend.vue';
@@ -28,7 +29,7 @@ const togglePublic = async () => {
     }
 };
 const copyLink = () => {
-    navigator.clipboard.writeText(`${window.location.origin}/favorites/${props.favorite.id}`)
+    copyText(`${window.location.origin}/favorites/${props.favorite.id}`)
         .then(() => toast.success('Link copied', TOAST))
         .catch(() => toast.error('Could not copy the link', TOAST));
     emit('close');
@@ -50,9 +51,9 @@ const deleteFavorite = async () => {
             <template v-if="!sharing">
                 <router-link class="ios-action-sheet__btn" :to="`/favorites/${favorite.id}`" @click="emit('close')"><font-awesome-icon :icon="['fas', 'arrow-right']" />Open list</router-link>
                 <template v-if="favorite.name !== 'like'">
-                    <button class="ios-action-sheet__btn fav-public" role="switch" :aria-checked="isPublic" @click="togglePublic">
+                    <button class="ios-action-sheet__btn fav-public" role="switch" aria-label="Public list" :aria-checked="isPublic" @click="togglePublic">
                         <font-awesome-icon :icon="['fas', isPublic ? 'lock-open' : 'lock']" />
-                        <span class="fav-public__text">Public<small>{{ isPublic ? 'Anyone with the link can see it' : 'Only its members can see it' }}</small></span>
+                        <span class="fav-public__text">{{ isPublic ? 'Public' : 'Private' }}<small>{{ isPublic ? 'Anyone with the link can see it' : 'Only its members can see it' }}</small></span>
                         <span class="ios-switch" :class="{ on: isPublic }"></span>
                     </button>
                     <button class="ios-action-sheet__btn" @click="sharing = true"><font-awesome-icon :icon="['fas', 'user-plus']" />People<span class="fav-people__count">{{ favorite.users?.length || 1 }}</span></button>

@@ -1,9 +1,10 @@
 <script setup>
+import { copyText } from '@/utilities/copyText';
 import { wazeUrl } from '@/utilities/route';
 import { openMapApp } from '@/utilities/openApp';
 import { isDemo } from '@/demo/session';
 const demo = isDemo();
-import { computed, ref } from 'vue';
+import { computed, defineAsyncComponent, ref } from 'vue';
 import { apiImage } from '@/utilities/apiImage';
 import { toast } from 'vue3-toastify';
 import { useAuthStore } from '@/stores/auth';
@@ -27,6 +28,10 @@ const props = defineProps({
     detent: { type: String, default: 'large' },
 });
 const current = ref(props.detent);
+
+const AerialViewer = defineAsyncComponent(() => import('./AerialViewer.vue'));
+const aerial = ref(false);
+const hasPosition = computed(() => !props.location.fake && props.location.lat != null && props.location.lon != null);
 
 const imageError = ref(false);
 const noSatellite = ref(false);
@@ -63,7 +68,7 @@ const userId = computed(() => authStore.userProfile?.id || null);
 const copyLink = (id) => {
     if (id) {
         const url = `${window.location.origin}/location/${id}`;
-        navigator.clipboard.writeText(url).then(() => {
+        copyText(url).then(() => {
             toast.success('Link copied to clipboard!', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });
         }).catch(err => {
             toast.error('Failed to copy link', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });
@@ -87,7 +92,7 @@ const coords = computed(() => `${Number(props.location.lat).toFixed(5)}, ${Numbe
 // Itinéraire : toujours Google Maps (l'app s'ouvre si elle est installée, sinon le site)
 const directionsUrl = computed(() => `https://www.google.com/maps/dir/?api=1&destination=${props.location.lat},${props.location.lon}`);
 const copyCoords = () => {
-    navigator.clipboard?.writeText(coords.value).then(() => toast.success('Coordinates copied', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, theme: 'dark' })).catch(() => {});
+    copyText(coords.value).then(() => toast.success('Coordinates copied', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, theme: 'dark' })).catch(() => {});
 };
 
 const googleMapsUrl = computed(() => {
@@ -184,15 +189,22 @@ const contributor = computed(() => {
                             <span class="ios-row__label">Coordinates</span>
                             <span class="ios-row__value ld-mono">{{ coords }}</span>
                         </button>
+                        <button v-if="hasPosition" class="ios-row" @click="aerial = true">
+                            <span class="ld-row-icon"><font-awesome-icon :icon="['fas', 'layer-group']" /></span>
+                            <span class="ios-row__label">Aerial views</span>
+                            <span class="ios-row__value">Past, infrared, laser</span>
+                            <svg class="ios-chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.4 0 0 1.4 5.1 6.5 0 11.6 1.4 13l6.5-6.5Z" /></svg>
+                        </button>
                         <a class="ios-row" :href="googleMapsUrl" target="_blank" rel="noopener" @click="openMapApp(googleMapsUrl, $event)">
                             <span class="ld-row-icon"><font-awesome-icon :icon="['fas', 'earth-europe']" /></span>
-                            <span class="ios-row__label">Satellite view</span>
+                            <span class="ios-row__label">Google satellite</span>
                             <svg class="ios-chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.4 0 0 1.4 5.1 6.5 0 11.6 1.4 13l6.5-6.5Z" /></svg>
                         </a>
                     </div>
                 </div>
             </div>
         </transition>
+        <AerialViewer v-if="aerial" :location="location" @close="aerial = false" />
     </div>
     </Teleport>
 </template>

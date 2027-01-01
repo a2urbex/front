@@ -88,7 +88,7 @@ const tileCache = new CacheFirst({
   plugins: [okOrOpaque, new ExpirationPlugin({ maxEntries: 1000, maxAgeSeconds: 14 * 24 * 3600, purgeOnQuotaError: true })],
 });
 registerRoute(
-  ({ url }) => url.hostname.endsWith('tile.openstreetmap.org') || url.hostname === 'server.arcgisonline.com',
+  ({ url }) => url.hostname.endsWith('tile.openstreetmap.org') || ['server.arcgisonline.com', 'data.geopf.fr', 'wayback.maptiles.arcgis.com'].includes(url.hostname) && !url.pathname.includes('/tilemap/'),
   async (opts) => {
     const key = opts.url.href.replace(/^https:\/\/[abc]\.tile\.openstreetmap\.org\//, 'https://tile.openstreetmap.org/');
     const saved = await caches.match(key, { cacheName: 'a2-offline-tiles' });

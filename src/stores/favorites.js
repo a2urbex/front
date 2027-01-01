@@ -111,21 +111,10 @@ export const useFavoritesStore = defineStore('Favorites', {
             }
         },
 
-        async updateVisibility(id){
-            try {
-                await request('PUT', `${import.meta.env.VITE_FAVORITES_ENDPOINT}/${id}/disable`);
-                await this.getList();  // Ensure that the list is updated after visibility change
-                toast.success('Successfully updated visibility!', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });
-            } catch (error) {
-                throw error;
-            }
-        },
-
         async updatePrivacy(id){
             try {
                 await request('PUT', `${import.meta.env.VITE_FAVORITES_ENDPOINT}/${id}/share`);
-                await this.getList();  // Ensure that the list is updated after privacy change
-                toast.success('Successfully updated privacy!', { position: toast.POSITION.TOP_CENTER, autoClose: 1000, pauseOnHover: true, theme: 'dark' });
+                this.getList().catch(() => {});
             } catch (error) {
                 throw error;
             }

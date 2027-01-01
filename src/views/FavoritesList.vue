@@ -32,7 +32,7 @@ const others = computed(() => {
 const subtitle = (f) => {
     const parts = [`${f.count} spot${f.count === 1 ? '' : 's'}`];
     if ((f.users?.length || 0) > 1) parts.push(`shared with ${f.users.length - 1}`);
-    if (f.disabled === 1) parts.push('hidden');
+    if (f.share === 1) parts.push('public');
     if (f.status === 'in_progress' && exploration.active?.favoriteId === f.id) parts.push('exploring now');
     return parts.join(' · ');
 };

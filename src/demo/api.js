@@ -181,7 +181,8 @@ const routes = [
 
   // Listes
   ['GET', /^\/favorite$/, favList],
-  ['GET', /^\/favorite\/summary$/, () => favList().filter((f) => !f.disabled)],
+  ['GET', /^\/favorite\/summary$/, () => favList()],
+  ['PUT', /^\/favorite\/([0-9a-z]{24,})\/share$/, ([, fid]) => { const f = findFav(fid); f.share = f.share ? 0 : 1; return {}; }],
   ['GET', /^\/favorite\/([0-9a-z]{24,})\/search/, () => db.people.map(publicUser)],
   ['GET', /^\/favorite\/([0-9a-z]{24,})$/, ([, fid], _b, q) => {
     const f = findFav(fid);

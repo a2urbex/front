@@ -333,6 +333,7 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
   &.is-danger, &.is-danger svg { color: $red; }
   &:active { background: rgba(255, 255, 255, 0.06); }
 }
+.fav-public__text { flex: 1; display: grid; gap: 1px; text-align: left; small { color: $label-2; font: 400 13px/17px $font-body; } }
 .ios-action-sheet__cancel { justify-content: center; border-radius: 22px; background: $bg-2; color: $label-2; font-weight: 600; }
 .ios-action-sheet__share { padding: 4px 16px 12px; max-height: 50vh; overflow-y: auto; }
 @keyframes ui-fade { from { opacity: 0; } }

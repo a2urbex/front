@@ -453,8 +453,13 @@
     .filter__item-input-container { gap: 0; }
     .filter__item-input {
       label { position: relative; min-height: 44px; padding: 0 44px 0 32px; border-radius: 0; color: $label; font: 400 16px $font-body;
-        box-shadow: inset 32px 0 0 $bg-2, inset 0 0.5px 0 $separator; &:hover { background: rgba(255, 255, 255, 0.04); color: $label; } }
-      input:checked + label { color: $label; background: none; font-weight: 400;
+        &::before { content: ''; position: absolute; top: 0; right: 0; left: 32px; height: 0.5px; background: $separator; }
+        &:hover { background: none; color: $label; }
+        @media (hover: hover) { &:hover { background: rgba(255, 255, 255, 0.04); } }
+        &:active { background: $bg-3; } }
+      input:checked + label { color: $label; font-weight: 400; background: none;
+        @media (hover: hover) { &:hover { background: rgba(255, 255, 255, 0.04); } }
+        &:active { background: $bg-3; }
         &::after { content: ''; position: absolute; right: 18px; top: 50%; width: 6px; height: 12px; margin-top: -8px;
           border: solid $primary; border-width: 0 2px 2px 0; transform: rotate(45deg); } }
       &.excluded label, &.excluded input:checked + label { color: $red; background: none; text-decoration: line-through; opacity: 0.8; }

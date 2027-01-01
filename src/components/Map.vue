@@ -1,6 +1,5 @@
 <script setup>
-import { SpotCanvas, GROUPS_FROM } from '@/utilities/spotCanvas'
-import { mapStyle } from '@/utilities/mapStyle'
+import { SpotCanvas, groupLook, groupRadius } from '@/utilities/spotCanvas'
 import { satelliteLayers } from '@/utilities/aerialLayers'
 import { keepGet, keepSet } from '@/utilities/sessionKeep'
 import { isDeskPanel, desktopQuery } from '@/utilities/deskPanel'
@@ -110,17 +109,13 @@ const buildIcon = (item, extra) => L.divIcon({
   iconAnchor: [12, 12],
 })
 
-// Groupes : la couleur dit combien il y a de spots, la taille varie peu pour laisser voir la carte
-const HEAT = [[1000, '#ff375f'], [200, '#ff7a1a'], [20, '#ffb01f'], [0, '#2fb5c7']]
-const heatOf = (n) => HEAT.find(([min]) => n >= min)[1]
+// Groupes des listes (la carte générale dessine les mêmes sur son canvas)
 const clusterIcon = (c) => {
-  const n = c.getChildCount()
-  const size = Math.round(20 + Math.min(1, Math.log10(n) / 3.3) * 11)
-  const label = n >= 1000 ? `${(n / 1000).toFixed(n < 10000 ? 1 : 0)}k` : n
-  return L.divIcon({ html: `<span style="--c:${heatOf(n)}">${label}</span>`, className: 'map-cluster', iconSize: [size, size] })
+  const { size, color, label } = groupLook(c.getChildCount())
+  return L.divIcon({ html: `<span style="--c:${color}">${label}</span>`, className: 'map-cluster', iconSize: [size, size] })
 }
 
-let loneMarker = null // spot ouvert depuis un petit point : il n'a pas de pastille, on la pose le temps de la fiche
+let loneMarker = null // spot de la carte générale : dessiné sur le canvas, il n'a pas de pastille HTML, on la pose le temps de la fiche
 const clearSelection = () => {
   loneMarker?.remove()
   loneMarker = null
@@ -151,8 +146,6 @@ const viewKey = () => `${mapStore.type}:${mapStore.typeId}`
 const views = new Map()
 let resizeObs = null
 const done = new WeakSet()
-// Vue large : beaucoup de petits groupes, juste assez espacés pour rester lisibles. De près : seulement les pastilles (24 px) qui se chevauchent vraiment
-const clusterRadius = (zoom) => (zoom <= 9 ? 22 : zoom <= 11 ? 16 : 10)
 // Pastille posée sur un vrai point du groupe, pas sur sa moyenne : c'est ce point que markercluster espace, donc elles ne se recouvrent plus
 const recalculate = L.MarkerCluster.prototype._recalculateBounds
 if (!recalculate.spaced) {
@@ -167,8 +160,7 @@ const newCluster = () => {
   const c = L.markerClusterGroup({
     chunkedLoading: true,
     chunkProgress: (n, total) => { if (n === total) done.add(c) },
-    maxClusterRadius: clusterRadius,
-    disableClusteringAtZoom: isList() ? 0 : null, // une liste montre chaque spot avec l'icône de son type
+    maxClusterRadius: groupRadius,
     animate: false,            // pas d'animation de regroupement -> nettement moins de lag au zoom/pan
     removeOutsideVisibleBounds: true,
     iconCreateFunction: clusterIcon,
@@ -183,28 +175,21 @@ const neutralize = (c) => {
   c._refreshClustersIcons = noop
   c._topClusterLevel = { _recalculateBounds: noop, _recursivelyAddChildrenToMap: noop }
 }
-let cellLayer = null
-const renderCells = () => {
-  cellLayer?.remove()
-  cellLayer = null
-  const cells = mapStore.world?.cells
-  if (!map || !cells?.length || !wantsHtml()) return
-  const near = map.getBounds().pad(0.3) // les groupes plus loin attendent qu'on s'en approche
-  cellLayer = L.layerGroup(cells.filter((c) => near.contains([c.lat, c.lon])).map(({ n, lat, lon }) => L.marker([lat, lon], { icon: clusterIcon({ getChildCount: () => n }) })
-    .on('click', () => map.setView([lat, lon], Math.min(map.getZoom() + 2, 18))))).addTo(map)
-}
-// Lumières de nuit : carte générale seulement, une liste ou un trajet garde ses pastilles
-const isNight = () => mapStyle.value === 'night' && mapStore.type === 'location' && !trip.result
-// De nuit, le canvas dessine tout : groupes et pastilles HTML ne sont construits que tout près
-const wantsHtml = () => !isNight() || map.getZoom() >= GROUPS_FROM
-let htmlShown = null
+// Spot touché sur la carte générale : le serveur n'envoie parfois que sa position, on lui demande alors le reste
 const openDot = async ([lat, lon, n, what]) => {
   if (what?.id) return displayOverlay(what)
-  const spot = (n === 1 || what) && await mapStore.spotAt(lat, lon)
+  const spot = await mapStore.spotAt(lat, lon)
   if (spot) displayOverlay(spot)
-  else map?.setView([lat, lon], Math.min(map.getZoom() + 2, 18))
 }
-// Semis : un petit point par endroit où il y a des spots, sous les groupes, pour montrer la vraie densité
+// Groupe touché : on zoome jusqu'à ce qu'il se sépare ; spots au même endroit : on les étale
+const openGroup = ({ group, spots }) => {
+  const bounds = L.latLngBounds(spots.map((s) => [s[0], s[1]]))
+  const zoom = map.getZoom()
+  const single = spots.every((s) => s[2] === 1)
+  if (single && (zoom >= 18 || bounds.getNorthEast().distanceTo(bounds.getSouthWest()) < 2)) return spotCanvas.spread(group)
+  const fit = single ? map.getBoundsZoom(bounds.pad(0.2)) : zoom + 2
+  map.setView(single ? bounds.getCenter() : [spots[0][0], spots[0][1]], Math.min(18, Math.max(zoom + 1, fit)))
+}
 let spotCanvas = null
 const pinLook = (what) => {
   const item = typeof what === 'object' && what ? what : { categoryIcon: what }
@@ -213,30 +198,26 @@ const pinLook = (what) => {
     ring: isNew(item) ? getComputedStyle(document.documentElement).getPropertyValue('--tint').trim() || '#ff9f0a' : '',
   }
 }
-const renderDots = () => {
+const renderSpots = () => {
   if (!map) return
   if (!spotCanvas) spotCanvas = new SpotCanvas({ look: pinLook }).addTo(map)
   const clip = mapStore.clipTo
   const all = isList() ? [] : mapStore.world?.points || (mapStore.locations || []).map((l) => [Number(l.lat), Number(l.lon), 1, l])
   const spots = all.filter((d) => Number.isFinite(d[0]) && Number.isFinite(d[1]) && !(clip && d[3]?.dateAdd && Date.parse(d[3].dateAdd) > clip))
-  spotCanvas.setSpots(spots, { night: isNight(), grouped: !!mapStore.world?.grouped, main: clip ? null : mapStore.world?.main })
-}
-// Passage de près à loin (ou l'inverse) : les éléments HTML apparaissent ou s'en vont
-const syncHtml = () => {
-  if (!map || htmlShown === wantsHtml()) return
-  renderMarkers() // les groupes suivent au moveend
+  spotCanvas.setSpots(spots, { main: clip ? null : mapStore.world?.main })
 }
 // Jeux de points déjà dessinés (carte globale, liste) : remis tels quels au retour, sans tout redessiner
 let layerCache = []
 let shown = null
 const renderMarkers = (force = false) => {
   if (!map || !cluster) return
-  htmlShown = wantsHtml()
-  if (!htmlShown) {
+  // carte générale : tout est sur le canvas
+  if (!isList()) {
     if (position.pos && !target) onFix(position.pos)
-    if (!shown) return
+    if (!shown) return sheetSpot.value && selectMarker(sheetSpot.value)
     map.removeLayer(cluster)
-    if (!done.has(cluster)) neutralize(cluster)
+    if (done.has(cluster)) layerCache = [shown, ...layerCache.filter((c) => c.list !== shown.list)].slice(0, 2)
+    else neutralize(cluster)
     cluster = newCluster()
     markersById = new Map()
     shown = null
@@ -645,7 +626,6 @@ const initMap = () => {
     const view = { center: map.getCenter(), zoom: map.getZoom() }
     views.set(viewKey(), view)
     if (mapStore.type === 'location') keepSet('mapView', view)
-    renderCells()
     clearTimeout(viewTimer)
     viewTimer = setTimeout(shareView, 150)
   })
@@ -655,8 +635,7 @@ const initMap = () => {
   mapEl.value.addEventListener('wheel', markTouched, { passive: true })
   applyDefaultView()
   const dotPane = map.createPane('dotPane').style
-  dotPane.zIndex = 340
-  map.on('zoomend', () => { spotCanvas?.restyle(); syncHtml() })
+  dotPane.zIndex = 590 // au-dessus du trajet, sous les pastilles HTML
   map.createPane('userPane').style.zIndex = 650
   const band = map.createPane('tripBandPane').style
   band.zIndex = 350
@@ -672,7 +651,7 @@ const initMap = () => {
   map.on('click', (e) => {
     if (drawMode.value) return // le tracé d'une zone lit le même clic
     const hit = spotCanvas?.hit(e.containerPoint)
-    if (hit && (hit.pin || !trip.picking)) return openDot(hit.spot)
+    if (hit) return hit.group ? openGroup(hit) : openDot(hit.spot)
     if (!trip.picking) return spotId.value && closeSheet()
     const { lat, lng } = e.latlng.wrap()
     trip.setPicked(lat, lng, 'Point on map')
@@ -682,7 +661,7 @@ const initMap = () => {
     map.on('mousemove', (e) => {
       hover ||= requestAnimationFrame(() => {
         hover = 0
-        if (map) mapEl.value.style.cursor = !drawMode.value && !trip.picking && spotCanvas?.hit(e.containerPoint) ? 'pointer' : ''
+        if (map) mapEl.value.style.cursor = !drawMode.value && spotCanvas?.hit(e.containerPoint) ? 'pointer' : ''
       })
     })
   }
@@ -702,8 +681,7 @@ const initMap = () => {
     applyFocus() // ville choisie pendant que la carte était fermée
   }, 250)
   renderMarkers()
-  renderCells()
-  renderDots()
+  renderSpots()
   shareView()
 }
 
@@ -732,7 +710,7 @@ const destroyMap = () => {
   }
   if (cluster) neutralize(cluster)
   cluster = null
-  cellLayer = spotCanvas = loneMarker = htmlShown = null
+  spotCanvas = loneMarker = null
   shown = null
   layerCache = []
   markersById = new Map()
@@ -783,9 +761,8 @@ watch(() => mapStore.open, async (open) => {
   }
 }, { immediate: true });
 
-watch(() => [mapStore.locations, mapStore.clipTo, mapStyle.value, trip.result], () => renderMarkers());
-watch(() => [mapStore.world, mapStyle.value, trip.result], renderCells);
-watch(() => [mapStore.world, mapStore.locations, mapStore.clipTo, mapStyle.value, trip.result], renderDots);
+watch(() => [mapStore.locations, mapStore.clipTo], () => renderMarkers());
+watch(() => [mapStore.world, mapStore.locations, mapStore.clipTo], renderSpots);
 
 watch(() => locationStore.selectedFilters, async () => {
   if (mapStore.open && canLoad()) mapStore.getMapLocations();

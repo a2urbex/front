@@ -954,8 +954,3 @@ $deskPanel: 420px;
 @keyframes page-out-left { to { transform: translateX(-28%); filter: brightness(0.6); } }
 @keyframes page-out-right { to { transform: translateX(100%); } }
 @keyframes page-in-left { from { transform: translateX(-28%); filter: brightness(0.6); } }
-.map-style-icon {
-  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #14100a; font: 700 11px $font-body;
-  &.is-groups { background: #ffb01f; border: 1.5px solid #fff; }
-  &.is-night { background: radial-gradient(circle, #fff3d6 0 8%, #ffb85c 18%, rgba(255, 138, 40, 0.35) 40%, transparent 70%); }
-}

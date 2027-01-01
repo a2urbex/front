@@ -15,7 +15,7 @@ let waiting = null; // filtres demandés avant que la carte ait un cadre
 
 // Carte générale : les cadres déjà chargés restent en mémoire et se complètent à l'écran (le plus adapté au zoom
 // d'abord, les autres autour). Au dézoom ou en glissant, rien ne disparaît pendant que le serveur répond.
-// Cadre : { key, bbox, zoom, at, whole, cells, points, list } ; whole = tous ses spots, valable à tous les zooms
+// Cadre : { key, bbox, zoom, at, whole, points, list } ; whole = tous ses spots, valable à tous les zooms ; points = [lat, lon, n, spot ou icône]
 const MAX_FRAMES = 12;
 const FRESH_MS = 3 * 60 * 1000; // plus vieux : toujours affiché, mais relu
 const MAX_RETRY = 3;
@@ -55,8 +55,9 @@ const makeFrame = (key, bbox, zoom, data) => {
       points.push([lat, lon, n, item || icon]);
     }
   }
+  else for (const c of data.cells || []) points.push([c.lat, c.lon, c.n]);
   for (const l of left) points.push([Number(l.lat), Number(l.lon), 1, l]);
-  return { key, bbox, zoom, at: Date.now(), whole: !data.cells, cells: data.cells || [], points: points.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])), list };
+  return { key, bbox, zoom, at: Date.now(), whole: !data.cells, points: points.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])), list };
 };
 
 // Cadre plus fin que l'écran = trop de points serrés : un cadre plus large passe avant lui dès deux zooms d'écart
@@ -67,19 +68,18 @@ const compose = (key, { bbox, zoom }) => {
   for (const f of frames.filter((f) => f.key === key).sort((a, b) => cost(a, zoom) - cost(b, zoom))) {
     if (!used.some((u) => inside(f.bbox, u.bbox))) used.push(f);
   }
-  // premier cadre qui couvre l'écran : les suivants ne servent qu'autour, en petits points et groupes
+  // premier cadre qui couvre l'écran : les suivants ne servent qu'autour
   const last = Math.max(0, used.findIndex((f) => inside(bbox, f.bbox)));
-  const points = [], cells = [], list = [];
+  const points = [], list = [];
   const seen = new Set();
   used.forEach((f, i) => {
     const free = (lat, lon) => { for (let j = 0; j < i; j++) if (holds(used[j].bbox, lat, lon)) return false; return true; };
     for (const p of f.points) if (!seen.has(p[3]?.id) && free(p[0], p[1])) points.push(p);
-    for (const c of f.cells) if (free(c.lat, c.lon)) cells.push(c);
     if (last && i <= last) for (const l of f.list) if (!seen.has(l.id) && free(Number(l.lat), Number(l.lon))) list.push(l);
     for (const l of f.list) seen.add(l.id);
   });
-  // un seul cadre suffit : sa liste telle quelle, la carte voit que rien n'a changé et ne redessine pas ses pastilles
-  return { used, main: used[last], points, cells, list: last ? list : used[0].list };
+  // un seul cadre suffit : sa liste telle quelle
+  return { used, main: used[last], points, list: last ? list : used[0].list };
 };
 
 export const useMapStore = defineStore('Map', {
@@ -102,7 +102,7 @@ export const useMapStore = defineStore('Map', {
     resumed: !!keepGet('spotsRequested'), // page rechargée en cours de session (iOS) : copie locale des points autorisée
     globalCache: { key: null, list: null },
     needsCountry: false,
-    world: null, // aucun pays coché : { used, grouped, count, cells, points } composé des cadres chargés (grouped faux = vrais points seulement)
+    world: null, // aucun pays coché : { used, main, grouped, count, points } composé des cadres chargés (grouped faux = vrais points seulement)
     // Lien partagé (un point ou une liste) : points fournis par la page, carte floutée jusqu'à « Load map »
     sharedLoaded: false,
     sharedCardOpen: true, // fiche du point partagé (page /location/:id), rouverte par un tap sur le point
@@ -255,9 +255,9 @@ export const useMapStore = defineStore('Map', {
     },
     showWorld(force = false) {
       if (!view || !frames.some((f) => f.key === active)) return;
-      const { used, main, points, cells, list } = compose(active, view);
+      const { used, main, points, list } = compose(active, view);
       if (!force && this.world?.used.length === used.length && this.world.used.every((f, i) => f === used[i])) return;
-      this.world = markRaw({ used, main, grouped: !main.whole, count: main.list.length, cells, points });
+      this.world = markRaw({ used, main, grouped: !main.whole, count: main.list.length, points });
       this.locations = markRaw(list);
     },
     // Petit point touché : le serveur n'envoie que sa position, on lui demande le spot au même endroit, avec les mêmes filtres

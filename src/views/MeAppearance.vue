@@ -2,7 +2,6 @@
 import { ref } from 'vue';
 import Title from '@/components/Title.vue';
 import { ACCENTS, getAccent, setAccent } from '@/utilities/accent';
-import { MAP_STYLES, mapStyle, setMapStyle } from '@/utilities/mapStyle';
 import { cardLayout, setCardLayout } from '@/utilities/cardLayout';
 
 const LAYOUTS = [
@@ -28,18 +27,6 @@ const choose = (key) => { current.value = setAccent(key).key; };
                 </button>
             </div>
             <p class="ios-footer">Used for buttons, tabs and highlights. Saved on this device only.</p>
-        </section>
-
-        <section class="ios-section">
-            <h3 class="ios-header">Map</h3>
-            <div class="ios-group" role="radiogroup" aria-label="Map style">
-                <button v-for="m in MAP_STYLES" :key="m.key" class="ios-row layout-row" role="radio" :aria-checked="mapStyle === m.key" @click="setMapStyle(m.key)">
-                    <span class="map-style-icon" :class="`is-${m.key}`" aria-hidden="true">{{ m.key === 'groups' ? '12' : '' }}</span>
-                    <span class="layout-row__text"><span>{{ m.label }}</span><small>{{ m.hint }}</small></span>
-                    <font-awesome-icon v-if="mapStyle === m.key" class="accent-check" :icon="['fas', 'check']" />
-                </button>
-            </div>
-            <p class="ios-footer">How spots are shown on the main map. Saved on this device only.</p>
         </section>
 
         <section class="ios-section">

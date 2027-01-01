@@ -17,7 +17,7 @@ const isNewer = (a, b) => {
 
 export const useVersionStore = defineStore('version', {
   state: () => ({
-    code_version: '2.4.2', // Use for dev only
+    code_version: '2.4.3', // Use for dev only
     latest_version: '',
   }),
   actions: {

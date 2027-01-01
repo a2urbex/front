@@ -1,6 +1,8 @@
 // Données de démo : générées aléatoirement à chaque chargement, en mémoire, jamais persistées.
 // Aucun lien avec les vrais points, images, utilisateurs ou listes.
 
+import { OUTLINES } from './outlines';
+
 const rand = (a, b) => a + Math.random() * (b - a);
 const int = (a, b) => Math.floor(rand(a, b + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -20,73 +22,72 @@ export const CATEGORIES = [
   { id: 10, name: 'military', icon: 'fa-jet-fighter-up', words: ['Bunker', 'Barracks', 'Airbase', 'Fort'] },
 ];
 
-// Zones intérieures approximatives (évite la mer) ; coordonnées tirées au hasard dedans.
-// [latMin, latMax, lonMin, lonMax]. Toute la planète : chaque pays est généré à la demande (voir ensureCountries).
-const C = (id, code, name, ...boxes) => ({ id, code, name, boxes });
+// Toute la planète : chaque pays est généré à la demande (voir ensureCountries).
+const C = (id, code, name) => ({ id, code, name, rings: OUTLINES[code] });
 export const COUNTRIES = [
-  C(1, 'FR', 'France', [44.0, 49.2, -0.3, 6.3]),
-  C(2, 'BE', 'Belgium', [50.2, 51.1, 3.6, 5.8]),
-  C(3, 'DE', 'Germany', [48.3, 53.3, 7.2, 13.5]),
-  C(4, 'IT', 'Italy', [44.0, 45.8, 7.6, 12.2], [40.8, 42.6, 13.6, 15.8]),
-  C(5, 'ES', 'Spain', [37.6, 42.4, -6.2, -0.8]),
-  C(6, 'PT', 'Portugal', [38.6, 41.7, -8.4, -7.1]),
-  C(7, 'CH', 'Switzerland', [46.3, 47.5, 6.7, 9.6]),
-  C(8, 'PL', 'Poland', [50.3, 53.8, 15.5, 23.0]),
-  C(9, 'NL', 'Netherlands', [51.5, 53.2, 4.8, 6.9]),
-  C(10, 'GB', 'United Kingdom', [51.0, 54.5, -3.0, 0.8], [55.5, 57.8, -5.0, -2.5]),
-  C(11, 'AT', 'Austria', [46.9, 48.3, 13.0, 16.4]),
-  C(12, 'CZ', 'Czechia', [48.9, 50.8, 12.6, 18.2]),
-  C(13, 'IE', 'Ireland', [52.2, 54.2, -9.2, -6.5]),
-  C(14, 'DK', 'Denmark', [55.3, 57.2, 8.6, 10.2]),
-  C(15, 'NO', 'Norway', [59.5, 63.5, 8.5, 11.5]),
-  C(16, 'SE', 'Sweden', [56.5, 63.5, 13.5, 17.5]),
-  C(17, 'FI', 'Finland', [61.0, 65.0, 23.0, 29.0]),
-  C(18, 'IS', 'Iceland', [63.8, 65.8, -21.0, -15.0]),
-  C(19, 'GR', 'Greece', [38.5, 41.0, 21.0, 23.5]),
-  C(20, 'HU', 'Hungary', [46.3, 48.2, 17.0, 22.0]),
-  C(21, 'RO', 'Romania', [44.5, 47.5, 22.5, 27.5]),
-  C(22, 'BG', 'Bulgaria', [42.0, 43.8, 23.0, 27.0]),
-  C(23, 'UA', 'Ukraine', [47.5, 51.0, 24.0, 38.0]),
-  C(24, 'RS', 'Serbia', [43.0, 45.5, 19.5, 22.0]),
-  C(25, 'HR', 'Croatia', [45.2, 46.2, 15.5, 18.5]),
-  C(26, 'SK', 'Slovakia', [48.2, 49.2, 17.5, 21.5]),
-  C(27, 'SI', 'Slovenia', [45.8, 46.6, 13.8, 16.0]),
-  C(28, 'LT', 'Lithuania', [54.2, 56.0, 22.0, 26.0]),
-  C(29, 'LV', 'Latvia', [56.2, 57.6, 22.0, 27.0]),
-  C(30, 'EE', 'Estonia', [58.0, 59.3, 23.0, 27.5]),
-  C(31, 'BY', 'Belarus', [52.0, 55.5, 24.5, 30.5]),
-  C(32, 'RU', 'Russia', [52.0, 60.0, 32.0, 50.0], [52.0, 64.0, 60.0, 110.0]),
-  C(33, 'TR', 'Türkiye', [37.5, 40.5, 28.0, 42.0]),
-  C(34, 'JP', 'Japan', [34.5, 39.5, 132.5, 141.0]),
-  C(35, 'KR', 'South Korea', [35.0, 37.8, 126.8, 129.0]),
-  C(36, 'CN', 'China', [24.0, 40.0, 100.0, 118.0]),
-  C(37, 'IN', 'India', [12.0, 28.0, 73.0, 86.0]),
-  C(38, 'TH', 'Thailand', [13.5, 19.0, 99.0, 104.0]),
-  C(39, 'ID', 'Indonesia', [-8.0, -6.5, 106.0, 114.0]),
-  C(40, 'KZ', 'Kazakhstan', [43.0, 52.0, 55.0, 82.0]),
-  C(41, 'MN', 'Mongolia', [44.0, 49.0, 95.0, 115.0]),
-  C(42, 'IR', 'Iran', [28.0, 36.0, 48.0, 60.0]),
-  C(43, 'SA', 'Saudi Arabia', [19.0, 28.0, 40.0, 50.0]),
-  C(44, 'IL', 'Israel', [30.5, 33.0, 34.7, 35.4]),
-  C(45, 'MA', 'Morocco', [30.0, 34.5, -8.0, -3.0]),
-  C(46, 'DZ', 'Algeria', [26.0, 35.0, -2.0, 8.0]),
-  C(47, 'EG', 'Egypt', [23.0, 30.5, 26.0, 32.0]),
-  C(48, 'NG', 'Nigeria', [7.0, 12.5, 4.0, 12.0]),
-  C(49, 'KE', 'Kenya', [-3.0, 3.0, 35.0, 40.0]),
-  C(50, 'ZA', 'South Africa', [-33.0, -24.0, 18.0, 31.0]),
-  C(51, 'ET', 'Ethiopia', [6.0, 13.0, 36.0, 42.0]),
-  C(52, 'TZ', 'Tanzania', [-10.0, -2.0, 30.0, 38.0]),
-  C(53, 'CD', 'DR Congo', [-10.0, 3.0, 18.0, 28.0]),
-  C(54, 'US', 'United States', [32.0, 47.0, -120.0, -80.0]),
-  C(55, 'CA', 'Canada', [45.0, 55.0, -115.0, -75.0]),
-  C(56, 'MX', 'Mexico', [17.0, 28.0, -108.0, -97.0]),
-  C(57, 'BR', 'Brazil', [-23.0, -3.0, -60.0, -40.0]),
-  C(58, 'AR', 'Argentina', [-40.0, -25.0, -68.0, -58.0]),
-  C(59, 'CL', 'Chile', [-40.0, -20.0, -72.0, -69.5]),
-  C(60, 'CO', 'Colombia', [2.0, 10.0, -76.0, -70.0]),
-  C(61, 'PE', 'Peru', [-15.0, -4.0, -79.0, -70.0]),
-  C(62, 'AU', 'Australia', [-35.0, -19.0, 117.0, 151.0]),
-  C(63, 'NZ', 'New Zealand', [-39.5, -37.5, 174.5, 177.0], [-45.0, -42.0, 169.0, 172.5]),
+  C(1, 'FR', 'France'),
+  C(2, 'BE', 'Belgium'),
+  C(3, 'DE', 'Germany'),
+  C(4, 'IT', 'Italy'),
+  C(5, 'ES', 'Spain'),
+  C(6, 'PT', 'Portugal'),
+  C(7, 'CH', 'Switzerland'),
+  C(8, 'PL', 'Poland'),
+  C(9, 'NL', 'Netherlands'),
+  C(10, 'GB', 'United Kingdom'),
+  C(11, 'AT', 'Austria'),
+  C(12, 'CZ', 'Czechia'),
+  C(13, 'IE', 'Ireland'),
+  C(14, 'DK', 'Denmark'),
+  C(15, 'NO', 'Norway'),
+  C(16, 'SE', 'Sweden'),
+  C(17, 'FI', 'Finland'),
+  C(18, 'IS', 'Iceland'),
+  C(19, 'GR', 'Greece'),
+  C(20, 'HU', 'Hungary'),
+  C(21, 'RO', 'Romania'),
+  C(22, 'BG', 'Bulgaria'),
+  C(23, 'UA', 'Ukraine'),
+  C(24, 'RS', 'Serbia'),
+  C(25, 'HR', 'Croatia'),
+  C(26, 'SK', 'Slovakia'),
+  C(27, 'SI', 'Slovenia'),
+  C(28, 'LT', 'Lithuania'),
+  C(29, 'LV', 'Latvia'),
+  C(30, 'EE', 'Estonia'),
+  C(31, 'BY', 'Belarus'),
+  C(32, 'RU', 'Russia'),
+  C(33, 'TR', 'Türkiye'),
+  C(34, 'JP', 'Japan'),
+  C(35, 'KR', 'South Korea'),
+  C(36, 'CN', 'China'),
+  C(37, 'IN', 'India'),
+  C(38, 'TH', 'Thailand'),
+  C(39, 'ID', 'Indonesia'),
+  C(40, 'KZ', 'Kazakhstan'),
+  C(41, 'MN', 'Mongolia'),
+  C(42, 'IR', 'Iran'),
+  C(43, 'SA', 'Saudi Arabia'),
+  C(44, 'IL', 'Israel'),
+  C(45, 'MA', 'Morocco'),
+  C(46, 'DZ', 'Algeria'),
+  C(47, 'EG', 'Egypt'),
+  C(48, 'NG', 'Nigeria'),
+  C(49, 'KE', 'Kenya'),
+  C(50, 'ZA', 'South Africa'),
+  C(51, 'ET', 'Ethiopia'),
+  C(52, 'TZ', 'Tanzania'),
+  C(53, 'CD', 'DR Congo'),
+  C(54, 'US', 'United States'),
+  C(55, 'CA', 'Canada'),
+  C(56, 'MX', 'Mexico'),
+  C(57, 'BR', 'Brazil'),
+  C(58, 'AR', 'Argentina'),
+  C(59, 'CL', 'Chile'),
+  C(60, 'CO', 'Colombia'),
+  C(61, 'PE', 'Peru'),
+  C(62, 'AU', 'Australia'),
+  C(63, 'NZ', 'New Zealand'),
 ];
 
 // Pays de la démo : déduit de la langue de l'appareil (la démo ne contacte jamais le serveur, donc pas d'IP).
@@ -103,22 +104,37 @@ export const demoCountry = (() => {
   return COUNTRIES[0];
 })();
 
-// Pays d'une position (démo) : dans une zone d'un pays, sinon le pays dont une zone est la plus proche (≤ ~700 km)
+const boxOf = (points) => {
+  const lats = points.map((p) => p[0]), lons = points.map((p) => p[1]);
+  return [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+};
+const inRing = (ring, lat, lon) => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [yi, xi] = ring[i], [yj, xj] = ring[j];
+    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+const holds = (c, lat, lon) => c.rings.some((r) => inRing(r, lat, lon));
+
+// Pays d'une position (démo) : celui qui la contient, sinon celui dont le contour est le plus proche (≤ ~700 km)
 export const countryAt = (lat, lon) => {
-  let best = null, bestD = Infinity;
-  for (const c of COUNTRIES) for (const [la1, la2, lo1, lo2] of c.boxes) {
-    if (lat >= la1 && lat <= la2 && lon >= lo1 && lon <= lo2) return c;
-    const dLat = Math.max(la1 - lat, 0, lat - la2), dLon = Math.max(lo1 - lon, 0, lon - lo2) * Math.cos((lat * Math.PI) / 180);
-    const d = Math.hypot(dLat, dLon);
+  const found = COUNTRIES.find((c) => holds(c, lat, lon));
+  if (found) return found;
+  const k = Math.cos((lat * Math.PI) / 180);
+  let best = null, bestD = 6.5;
+  for (const c of COUNTRIES) for (const [y, x] of c.rings.flat()) {
+    const d = Math.hypot(y - lat, (x - lon) * k);
     if (d < bestD) [best, bestD] = [c, d];
   }
-  return bestD < 6.5 ? best : null;
+  return best;
 };
 
-// Cadre de la carte pour un pays de la démo (union de ses zones)
+// Cadre de la carte pour un pays de la démo
 export const boundsOf = (c) => {
-  const b = c.boxes;
-  return [[Math.min(...b.map((x) => x[0])), Math.min(...b.map((x) => x[2]))], [Math.max(...b.map((x) => x[1])), Math.max(...b.map((x) => x[3]))]];
+  const [s, n, w, e] = boxOf(c.rings.flat());
+  return [[s, w], [n, e]];
 };
 
 // Noms de lieux inventés (syllabes), jamais de vraies villes
@@ -148,14 +164,26 @@ const fakeImage = (hue) => {
 const avatar = (name, hue) =>
   svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="hsl(${hue},28%,26%)"/><text x="32" y="41" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="26" fill="#f2eee6">${name.split(' ').map((p) => p[0]).join('')}</text></svg>`);
 
+// Le contour est grossier : un point trop près du bord pourrait tomber en mer
+const SHORE = 0.12;
 const pointIn = (country) => {
-  const [la1, la2, lo1, lo2] = pick(country.boxes);
-  return [+rand(la1, la2).toFixed(6), +rand(lo1, lo2).toFixed(6)];
+  const [s, n, w, e] = boxOf(country.rings.flat());
+  for (let i = 0; ; i++) {
+    const lat = rand(s, n), lon = rand(w, e);
+    const clear = i > 2000 || [[SHORE, 0], [-SHORE, 0], [0, SHORE], [0, -SHORE]].every(([y, x]) => holds(country, lat + y, lon + x));
+    if (clear && holds(country, lat, lon)) return [+lat.toFixed(6), +lon.toFixed(6)];
+  }
 };
 
 // Même densité partout : nombre de points proportionnel à la surface (bornée pour les très grands pays)
 const DENSITY = 2.5 / 1000; // points par km²
-const areaKm2 = (c) => c.boxes.reduce((sum, [la1, la2, lo1, lo2]) => sum + (la2 - la1) * 111 * (lo2 - lo1) * 111 * Math.cos(((la1 + la2) / 2) * Math.PI / 180), 0);
+const ringKm2 = (ring) => {
+  let a = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += (ring[j][1] - ring[i][1]) * (ring[j][0] + ring[i][0]);
+  const [s, n] = boxOf(ring);
+  return (Math.abs(a) / 2) * 111 * 111 * Math.cos((((s + n) / 2) * Math.PI) / 180);
+};
+const areaKm2 = (c) => c.rings.reduce((sum, r) => sum + ringKm2(r), 0);
 const countFor = (c) => Math.max(25, Math.min(700, Math.round(areaKm2(c) * DENSITY)));
 
 const RATINGS = ['amazing', 'nice', 'meh', 'empty'];

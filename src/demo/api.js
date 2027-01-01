@@ -120,6 +120,10 @@ const routes = [
     const list = filterLocations(b);
     return { count: list.length, list: list.map(publicLoc) };
   }],
+  ['POST', /^\/location\/world$/, (_m, b) => {
+    const list = filterLocations(b);
+    return { count: list.length, list: list.map(publicLoc) };
+  }],
   // Trajet de démo : ligne légèrement courbe, sans appel réseau
   ['POST', /^\/location\/route$/, (_m, b) => {
     const from = [b.from.lat, b.from.lon], to = [b.to.lat, b.to.lon], n = 80;

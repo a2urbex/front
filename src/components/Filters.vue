@@ -175,7 +175,7 @@ const cancelSourcePress = (event) => {
                     :id="`${idPrefix}${filterKey}-${value}`"
                     :value="value"
                     @change="(event) => filterStore.handleFilterChange(event, filterKey)"
-                    :checked="filterStore.selectedFilters[filterKey]?.includes(value) || (!filterStore.isCleared && label.toLowerCase() === 'france' && !filterStore.selectedFilters[filterKey])"
+                    :checked="filterStore.selectedFilters[filterKey]?.includes(value)"
                   />
                   <label :for="`${idPrefix}${filterKey}-${value}`">{{ label }}</label>
                 </div>

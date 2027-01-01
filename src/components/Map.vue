@@ -169,6 +169,15 @@ const neutralize = (c) => {
   c._refreshClustersIcons = noop
   c._topClusterLevel = { _recalculateBounds: noop, _recursivelyAddChildrenToMap: noop }
 }
+let cellLayer = null
+const renderCells = () => {
+  cellLayer?.remove()
+  cellLayer = null
+  const cells = mapStore.world?.cells
+  if (!map || !cells) return
+  cellLayer = L.layerGroup(cells.map(({ n, lat, lon }) => L.marker([lat, lon], { icon: clusterIcon({ getChildCount: () => n }) })
+    .on('click', () => map.setView([lat, lon], Math.min(map.getZoom() + 2, 18))))).addTo(map)
+}
 // Jeux de points déjà dessinés (carte globale, liste) : remis tels quels au retour, sans tout redessiner
 let layerCache = []
 let shown = null
@@ -559,6 +568,13 @@ const toggleSatellite = () => {
 }
 
 
+let viewTimer = 0
+const shareView = () => {
+  if (!map) return
+  const b = map.getBounds()
+  mapStore.setView([b.getSouth(), b.getWest(), b.getNorth(), b.getEast()], map.getZoom())
+}
+
 const initMap = () => {
   if (map || !mapEl.value) return
   map = L.map(mapEl.value, { center, zoom })
@@ -571,6 +587,8 @@ const initMap = () => {
     const view = { center: map.getCenter(), zoom: map.getZoom() }
     views.set(viewKey(), view)
     if (mapStore.type === 'location') keepSet('mapView', view)
+    clearTimeout(viewTimer)
+    viewTimer = setTimeout(shareView, 150)
   })
   resizeObs = new ResizeObserver(() => map?.invalidateSize())
   resizeObs.observe(mapEl.value)
@@ -610,6 +628,8 @@ const initMap = () => {
     applyFocus() // ville choisie pendant que la carte était fermée
   }, 250)
   renderMarkers()
+  renderCells()
+  shareView()
 }
 
 // Carte masquée (liste, autre onglet) : Leaflet, ses tuiles et ses points restent en place pour le retour ;
@@ -637,6 +657,7 @@ const destroyMap = () => {
   }
   if (cluster) neutralize(cluster)
   cluster = null
+  cellLayer = null
   shown = null
   layerCache = []
   markersById = new Map()
@@ -661,6 +682,7 @@ desktopQuery.addEventListener?.('change', syncOpen)
 
 // Autre jeu de points (carte globale <-> une liste) : on vide puis on recharge si la carte est ouverte
 watch(() => [mapStore.type, mapStore.typeId], () => {
+  mapStore.world = null
   mapStore.locations = []
   mapStore.loaded = { type: null, typeId: null, filters: null }
   const view = views.get(viewKey())
@@ -687,6 +709,7 @@ watch(() => mapStore.open, async (open) => {
 }, { immediate: true });
 
 watch(() => [mapStore.locations, mapStore.clipTo], () => renderMarkers());
+watch(() => mapStore.world, renderCells);
 
 watch(() => locationStore.selectedFilters, async () => {
   if (mapStore.open && canLoad()) mapStore.getMapLocations();

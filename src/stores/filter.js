@@ -41,7 +41,6 @@ export const useFilterStore = defineStore('filter', {
     filters: {},
     selectedFilters: {},
     excludedSources: [],
-    isCleared: false,
     query: '',
     defaultCountry: null, // pays de la personne (réglage > détecté > France)
     defaultView: null, // vue de départ de la carte : { center, zoom } ou { bounds } (null = France)
@@ -76,7 +75,6 @@ export const useFilterStore = defineStore('filter', {
     },
 
     handleFilterChange(event, filterKey) {
-      this.isCleared = false;
       const value = event.target.value;
       const isChecked = event.target.checked;
 
@@ -113,8 +111,6 @@ export const useFilterStore = defineStore('filter', {
     },
 
     applyFilters() {
-      // Jamais aucun pays (= toute la base) : on retombe sur le pays de la personne
-      if (!this.selectedFilters.countries?.length && this.defaultCountry) this.selectedFilters.countries = [this.defaultCountry];
       const cleanedFilters = Object.keys(this.selectedFilters).reduce((acc, key) => {
         acc[key] = this.selectedFilters[key];
         return acc;
@@ -133,7 +129,8 @@ export const useFilterStore = defineStore('filter', {
       this.query = '';
       const countries = this.filters.countries || {};
       const countryId = Object.keys(countries).find((id) => countries[id].toLowerCase() === place.country?.toLowerCase());
-      if (countryId && !this.selectedFilters.countries?.includes(countryId)) this.selectedFilters.countries = [countryId];
+      const chosen = this.selectedFilters.countries;
+      if (countryId && chosen?.length && !chosen.includes(countryId)) this.selectedFilters.countries = [countryId];
       this.applyFilters();
       mapStore.open = true;
       mapStore.focus = { center: place.center, bounds: place.bounds };
@@ -143,10 +140,9 @@ export const useFilterStore = defineStore('filter', {
     clearFilters() {
       const filterUIStore = useFilterUIStore();
 
-      this.selectedFilters = {};
+      this.selectedFilters = this.defaultCountry ? { countries: [this.defaultCountry] } : {};
       this.excludedSources = [];
       this.query = '';
-      this.isCleared = true;
 
       this.applyFilters();
       filterUIStore.setShowContent(false);

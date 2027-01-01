@@ -10,6 +10,9 @@ import { isDemo } from '@/demo/session';
 import { keepGet, keepSet, bigGet, bigSet } from '@/utilities/sessionKeep';
 
 let wanted = null;
+let view = null; // cadre affiché par la carte : { bbox, zoom }
+
+const inside = (a, b) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
 
 export const useMapStore = defineStore('Map', {
   state: () => ({
@@ -31,6 +34,7 @@ export const useMapStore = defineStore('Map', {
     resumed: !!keepGet('spotsRequested'), // page rechargée en cours de session (iOS) : copie locale des points autorisée
     globalCache: { key: null, list: null },
     needsCountry: false,
+    world: null, // aucun pays coché : { key, bbox, zoom, cells } du dernier cadre chargé (cells null = vrais points)
     // Lien partagé (un point ou une liste) : points fournis par la page, carte floutée jusqu'à « Load map »
     sharedLoaded: false,
     sharedCardOpen: true, // fiche du point partagé (page /location/:id), rouverte par un tap sur le point
@@ -40,6 +44,10 @@ export const useMapStore = defineStore('Map', {
     setType(type, typeId = null) {
       this.type = type;
       this.typeId = typeId;
+    },
+    setView(bbox, zoom) {
+      view = { bbox, zoom };
+      if (this.world) this.loadWorld();
     },
     setZone(zone) {
       this.zone = zone;
@@ -70,6 +78,11 @@ export const useMapStore = defineStore('Map', {
           if (!list || this.type !== 'favorite' || this.typeId !== id) return this.locations;
           this.locations = list;
         }
+
+        const all = this.type === 'location' && !useTripStore().result && !this.zone && filtersSnapshot.countries?.length === 0;
+        if (all) return await this.loadWorld(filtersSnapshot, force);
+        if (this.world) { this.world = null; this.locations = []; }
+        wanted = null;
 
         // trajet affiché : ses spots, relus seulement si les filtres ont changé (le cache du pays n'est pas touché)
         const trip = useTripStore();
@@ -118,6 +131,25 @@ export const useMapStore = defineStore('Map', {
         this.loading = false;
       }
     },
+    // Tous les pays : seul le cadre affiché est demandé (avec une marge), la base entière ne passe jamais
+    async loadWorld(filters = this.loaded.filters, force = false) {
+      if (!view) return;
+      const key = JSON.stringify(filters);
+      const same = !force && this.world?.key === key && inside(view.bbox, this.world.bbox);
+      if (same && (!this.world.cells || this.world.zoom === view.zoom)) return;
+      const [s, w, n, e] = view.bbox;
+      const [dy, dx] = [(n - s) * 0.3, (e - w) * 0.3];
+      const { zoom } = view;
+      const bbox = [s - dy, w - dx, n + dy, e + dx];
+      const mine = (wanted = Symbol());
+      this.needsCountry = false;
+      this.loaded = { type: this.type, typeId: this.typeId, filters };
+      let data = null;
+      try { data = await request('POST', `${import.meta.env.VITE_LOCATIONS_ENDPOINT}/world`, { ...filters, bbox, zoom }); } catch (error) { console.error('Error fetching world:', error); }
+      if (!data || wanted !== mine || this.type !== 'location' || useTripStore().result) return;
+      this.world = markRaw({ key, bbox, zoom, cells: data.cells || null });
+      this.locations = markRaw(data.list || []);
+    },
     // Garde le cache aligné après une modification locale (statut, suppression)
     // Trajet affiché : seul le spot modifié change dans le cache du pays (updated = null : spot retiré)
     syncCache(id, updated) {
@@ -128,7 +160,7 @@ export const useMapStore = defineStore('Map', {
         if (list) this.globalCache = { ...this.globalCache, list: markRaw(updated ? list.map((l) => (l.id === id ? { ...l, ...updated } : l)) : list.filter((l) => l.id !== id)) };
         return;
       }
-      if (this.type === 'location' && this.globalCache.key) this.globalCache = { ...this.globalCache, list: markRaw([...this.locations]) };
+      if (this.type === 'location' && !this.world && this.globalCache.key) this.globalCache = { ...this.globalCache, list: markRaw([...this.locations]) };
     },
     // Suppression en masse : les points gardés en mémoire et sur l'appareil sont relus au prochain affichage
     dropSpots() {

@@ -1,5 +1,5 @@
 <script setup>
-import { LightCanvas } from '@/utilities/lightCanvas'
+import { SpotCanvas, GROUPS_FROM } from '@/utilities/spotCanvas'
 import { mapStyle } from '@/utilities/mapStyle'
 import { satelliteLayers } from '@/utilities/aerialLayers'
 import { keepGet, keepSet } from '@/utilities/sessionKeep'
@@ -188,85 +188,62 @@ const renderCells = () => {
   cellLayer?.remove()
   cellLayer = null
   const cells = mapStore.world?.cells
-  if (!map || !cells) return
-  cellLayer = L.layerGroup(cells.map(({ n, lat, lon }) => L.marker([lat, lon], { icon: clusterIcon({ getChildCount: () => n }) })
+  if (!map || !cells?.length || !wantsHtml()) return
+  const near = map.getBounds().pad(0.3) // les groupes plus loin attendent qu'on s'en approche
+  cellLayer = L.layerGroup(cells.filter((c) => near.contains([c.lat, c.lon])).map(({ n, lat, lon }) => L.marker([lat, lon], { icon: clusterIcon({ getChildCount: () => n }) })
     .on('click', () => map.setView([lat, lon], Math.min(map.getZoom() + 2, 18))))).addTo(map)
 }
-// Semis : un petit point par endroit où il y a des spots, sous les groupes, pour montrer la vraie densité
-let dotLayer = null
-let dotCanvas = null
-const dotRadius = (zoom) => Math.min(5.5, Math.max(2.3, zoom * 0.65 - 1.5))
-const dotHeat = (n) => (n >= 30 ? '#ff375f' : n >= 6 ? '#ff7a1a' : '#ffb01f')
-// Leaflet renvoie le dernier point dessiné sous le doigt, on veut le plus proche
-const nearestDot = (dots, at) => {
-  const gap = ([lat, lon]) => map.latLngToContainerPoint([lat, lon]).distanceTo(at)
-  return dots.reduce((best, d) => { const g = gap(d); return g < best.g ? { g, d } : best }, { g: Infinity }).d
-}
+// Lumières de nuit : carte générale seulement, une liste ou un trajet garde ses pastilles
+const isNight = () => mapStyle.value === 'night' && mapStore.type === 'location' && !trip.result
+// De nuit, le canvas dessine tout : groupes et pastilles HTML ne sont construits que tout près
+const wantsHtml = () => !isNight() || map.getZoom() >= GROUPS_FROM
+let htmlShown = null
 const openDot = async ([lat, lon, n, what]) => {
   if (what?.id) return displayOverlay(what)
   const spot = (n === 1 || what) && await mapStore.spotAt(lat, lon)
   if (spot) displayOverlay(spot)
   else map?.setView([lat, lon], Math.min(map.getZoom() + 2, 18))
 }
-// Lumières de nuit : carte générale seulement, une liste ou un trajet garde ses pastilles
-const isNight = () => mapStyle.value === 'night' && mapStore.type === 'location' && !trip.result
-const TYPES_FROM = desktopQuery.matches ? 7 : 6 // l'icône des types connus, dès le premier zoom sur le pays
-const PINS_FROM = 9 // puis l'épingle des autres spots
-const GROUPS_FROM = 16 // tout près, le groupe sert à séparer les spots posés au même endroit
-const styleNight = () => mapEl.value?.classList.toggle('is-night', isNight() && map.getZoom() < GROUPS_FROM)
-let pinLayer = null
-let nightDots = []
-// Pastilles de nuit, espacées à l'écran : les spots qui n'ont pas la place restent des lumières
-const renderNightPins = (dots) => {
-  pinLayer?.remove()
-  pinLayer = null
-  const zoom = map.getZoom()
-  if (!isNight() || zoom < TYPES_FROM || zoom >= GROUPS_FROM) return
-  const iconOf = (d) => (typeof d[3] === 'string' ? d[3] : d[3]?.categoryIcon)
-  const near = zoom >= 12 ? 14 : zoom >= 9 ? 26 : zoom >= 8 ? 32 : 40
-  const kept = []
-  const place = (d, gap) => {
-    const at = map.project([d[0], d[1]], zoom)
-    if (kept.every((k) => Math.max(Math.abs(k.at.x - at.x), Math.abs(k.at.y - at.y)) >= gap)) kept.push({ at, d })
+// Semis : un petit point par endroit où il y a des spots, sous les groupes, pour montrer la vraie densité
+let spotCanvas = null
+const pinLook = (what) => {
+  const item = typeof what === 'object' && what ? what : { categoryIcon: what }
+  return {
+    icon: item.categoryIcon, color: typeColor(item), emoji: statusEmoji(item), faded: item.status === 'invalid',
+    ring: isNew(item) ? getComputedStyle(document.documentElement).getPropertyValue('--tint').trim() || '#ff9f0a' : '',
   }
-  dots.filter(iconOf).forEach((d) => place(d, near))
-  if (zoom >= PINS_FROM) dots.filter((d) => !iconOf(d) && d[2] === 1).forEach((d) => place(d, zoom >= 12 ? 14 : 36))
-  pinLayer = L.layerGroup(kept.map(({ d }) => L.marker([d[0], d[1]], { icon: buildIcon(d[3]?.id ? d[3] : { categoryIcon: d[3] }, 'map-pin--night') })
-    .on('click', () => openDot(d)))).addTo(map)
 }
-// vue de loin, tout le pays est couvert : la base baisse pour que seules les zones denses brillent
-const lightOf = (n, zoom) => Math.min(1, (!mapStore.world?.cells ? 0.95 : zoom < 7 ? 0.5 : zoom < 8 ? 0.65 : 0.85) + Math.log10(n) * 0.3)
-const sizeOf = (n, zoom) => (isNight() ? dotRadius(zoom) * 2.2 * (1 + Math.min(0.5, Math.log10(n) * 0.25)) : dotRadius(zoom) + Math.min(1.2, Math.log10(n) * 0.6))
 const renderDots = () => {
-  dotLayer?.remove()
-  dotLayer = null
   if (!map) return
-  styleNight()
-  nightDots = []
-  renderNightPins(nightDots)
-  if (isList()) return
-  const night = isNight()
-  if (dotCanvas && dotCanvas.night !== night) { dotCanvas.remove(); dotCanvas = null }
-  if (!dotCanvas) dotCanvas = Object.assign(night ? new LightCanvas({ pane: 'dotPane', padding: 0.3 }) : L.canvas({ pane: 'dotPane', padding: 0.3, tolerance: 7 }), { night })
+  if (!spotCanvas) spotCanvas = new SpotCanvas({ look: pinLook }).addTo(map)
   const clip = mapStore.clipTo
-  const spots = (mapStore.locations || []).filter((l) => !clip || !l.dateAdd || Date.parse(l.dateAdd) <= clip).map((l) => [Number(l.lat), Number(l.lon), 1, l]).filter((d) => Number.isFinite(d[0]) && Number.isFinite(d[1]))
-  const dots = mapStore.world?.dots || spots
-  nightDots = mapStore.world?.dots ? [...spots, ...dots] : spots
-  renderNightPins(nightDots)
-  dotLayer = L.layerGroup(dots.map(([lat, lon, n]) => L.circleMarker([lat, lon], {
-    renderer: dotCanvas, color: '#14100a', weight: night ? 0 : 1, opacity: 0.7, fillColor: dotHeat(n), fillOpacity: 1,
-    n, light: lightOf(n, map.getZoom()), radius: sizeOf(n, map.getZoom()),
-  }).on('click', (e) => {
-    if (drawMode.value || trip.picking) return // le tracé et le choix d'un trajet attendent le clic de la carte
-    L.DomEvent.stopPropagation(e)
-    openDot(nearestDot(dots, e.containerPoint))
-  }))).addTo(map)
+  const all = isList() ? [] : mapStore.world?.points || (mapStore.locations || []).map((l) => [Number(l.lat), Number(l.lon), 1, l])
+  const spots = all.filter((d) => Number.isFinite(d[0]) && Number.isFinite(d[1]) && !(clip && d[3]?.dateAdd && Date.parse(d[3].dateAdd) > clip))
+  spotCanvas.setSpots(spots, { night: isNight(), grouped: !!mapStore.world?.grouped, main: clip ? null : mapStore.world?.main })
+}
+// Passage de près à loin (ou l'inverse) : les éléments HTML apparaissent ou s'en vont
+const syncHtml = () => {
+  if (!map || htmlShown === wantsHtml()) return
+  renderMarkers() // les groupes suivent au moveend
 }
 // Jeux de points déjà dessinés (carte globale, liste) : remis tels quels au retour, sans tout redessiner
 let layerCache = []
 let shown = null
 const renderMarkers = (force = false) => {
   if (!map || !cluster) return
+  htmlShown = wantsHtml()
+  if (!htmlShown) {
+    if (position.pos && !target) onFix(position.pos)
+    if (!shown) return
+    map.removeLayer(cluster)
+    if (!done.has(cluster)) neutralize(cluster)
+    cluster = newCluster()
+    markersById = new Map()
+    shown = null
+    clearSelection()
+    if (sheetSpot.value) selectMarker(sheetSpot.value)
+    return
+  }
   const locations = mapStore.locations || []
   const clip = mapStore.clipTo
   if (!force && shown?.list === locations && shown.clip === clip) return
@@ -668,6 +645,7 @@ const initMap = () => {
     const view = { center: map.getCenter(), zoom: map.getZoom() }
     views.set(viewKey(), view)
     if (mapStore.type === 'location') keepSet('mapView', view)
+    renderCells()
     clearTimeout(viewTimer)
     viewTimer = setTimeout(shareView, 150)
   })
@@ -678,7 +656,7 @@ const initMap = () => {
   applyDefaultView()
   const dotPane = map.createPane('dotPane').style
   dotPane.zIndex = 340
-  map.on('zoomend', () => { styleNight(); renderNightPins(nightDots); dotLayer?.eachLayer((d) => { d.options.light = lightOf(d.options.n, map.getZoom()); d.setRadius(sizeOf(d.options.n, map.getZoom())) }) })
+  map.on('zoomend', () => { spotCanvas?.restyle(); syncHtml() })
   map.createPane('userPane').style.zIndex = 650
   const band = map.createPane('tripBandPane').style
   band.zIndex = 350
@@ -692,10 +670,22 @@ const initMap = () => {
   map.on('zoomend', () => { zooming = false; animateUser() })
   map.on('dragstart', () => { follow = false })
   map.on('click', (e) => {
+    if (drawMode.value) return // le tracé d'une zone lit le même clic
+    const hit = spotCanvas?.hit(e.containerPoint)
+    if (hit && (hit.pin || !trip.picking)) return openDot(hit.spot)
     if (!trip.picking) return spotId.value && closeSheet()
     const { lat, lng } = e.latlng.wrap()
     trip.setPicked(lat, lng, 'Point on map')
   })
+  if (window.matchMedia('(hover: hover)').matches) {
+    let hover = 0
+    map.on('mousemove', (e) => {
+      hover ||= requestAnimationFrame(() => {
+        hover = 0
+        if (map) mapEl.value.style.cursor = !drawMode.value && !trip.picking && spotCanvas?.hit(e.containerPoint) ? 'pointer' : ''
+      })
+    })
+  }
   zoneDraw = createZoneDraw(map, (zone) => {
     drawMode.value = null
     mapStore.setZone(zone)
@@ -742,7 +732,7 @@ const destroyMap = () => {
   }
   if (cluster) neutralize(cluster)
   cluster = null
-  cellLayer = dotLayer = dotCanvas = loneMarker = null
+  cellLayer = spotCanvas = loneMarker = htmlShown = null
   shown = null
   layerCache = []
   markersById = new Map()
@@ -793,8 +783,8 @@ watch(() => mapStore.open, async (open) => {
   }
 }, { immediate: true });
 
-watch(() => [mapStore.locations, mapStore.clipTo], () => renderMarkers());
-watch(() => mapStore.world, renderCells);
+watch(() => [mapStore.locations, mapStore.clipTo, mapStyle.value, trip.result], () => renderMarkers());
+watch(() => [mapStore.world, mapStyle.value, trip.result], renderCells);
 watch(() => [mapStore.world, mapStore.locations, mapStore.clipTo, mapStyle.value, trip.result], renderDots);
 
 watch(() => locationStore.selectedFilters, async () => {
@@ -884,7 +874,7 @@ onBeforeUnmount(destroyMap)
           <button class="map-topbar__search" @click="openSearch">
             <font-awesome-icon :icon="['fas', 'magnifying-glass']" />
             <span>{{ filterStore.query || 'City, spot or filters' }}</span>
-            <small v-if="mapStore.locations?.length && !mapStore.world?.cells">{{ mapStore.locations.length.toLocaleString('en-US') }}</small>
+            <small v-if="mapStore.locations?.length && !mapStore.world?.grouped">{{ (mapStore.world?.count ?? mapStore.locations.length).toLocaleString('en-US') }}</small>
             <b v-if="activeFilterCount" :key="activeFilterCount" class="map-topbar__count" :aria-label="`${activeFilterCount} filters on`">{{ activeFilterCount }}</b>
           </button>
         </div>

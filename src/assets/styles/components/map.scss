@@ -1425,5 +1425,3 @@ body:not(.has-title) #map .map-ctrls { top: calc(12px + #{$sat}); }
 
 // Les photos IGN sont plus pâles que celles d'Esri, posées juste dessous
 .map-tiles-ign { filter: contrast(1.1) saturate(1.2) brightness(0.94); }
-
-.map-leaflet.is-night :is(.map-cluster, .map-pin:not(.map-pin--selected, .map-pin--night)) { display: none !important; }

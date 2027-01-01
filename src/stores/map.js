@@ -12,9 +12,75 @@ import { keepGet, keepSet, bigGet, bigSet } from '@/utilities/sessionKeep';
 let wanted = null;
 let view = null; // cadre affiché par la carte : { bbox, zoom }
 let waiting = null; // filtres demandés avant que la carte ait un cadre
-let kept = null; // dernier cadre chargé, remis tel quel au retour d'une liste
+
+// Carte générale : les cadres déjà chargés restent en mémoire et se complètent à l'écran (le plus adapté au zoom
+// d'abord, les autres autour). Au dézoom ou en glissant, rien ne disparaît pendant que le serveur répond.
+// Cadre : { key, bbox, zoom, at, whole, cells, points, list } ; whole = tous ses spots, valable à tous les zooms
+const MAX_FRAMES = 12;
+const FRESH_MS = 3 * 60 * 1000; // plus vieux : toujours affiché, mais relu
+const MAX_RETRY = 3;
+let frames = [];
+let active = null; // clé (compte + filtres) des cadres affichés
+let pending = []; // cadres demandés, pas encore reçus
+let run = 0; // change avec les filtres : une réponse d'avant est ignorée
+let failures = 0;
+let retryTimer = 0;
+let aroundTimer = 0;
 
 const inside = (a, b) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
+const holds = (b, lat, lon) => lat >= b[0] && lon >= b[1] && lat <= b[2] && lon <= b[3];
+const grow = ([s, w, n, e], k) => [s - (n - s) * k, w - (e - w) * k, n + (n - s) * k, e + (e - w) * k];
+
+const restart = (key) => {
+  active = key;
+  run++;
+  pending = [];
+  failures = 0;
+  clearTimeout(retryTimer);
+  clearTimeout(aroundTimer);
+};
+
+const makeFrame = (key, bbox, zoom, data) => {
+  const list = data.list || [];
+  const points = [];
+  const left = new Set(list);
+  if (data.dots) {
+    // un spot isolé arrive deux fois (petit point + spot complet) : un seul est gardé, le complet
+    const digits = zoom < 8 ? 4 : 5; // arrondi du serveur
+    const at = (lat, lon) => `${Number(lat).toFixed(digits)}:${Number(lon).toFixed(digits)}`;
+    const full = new Map(list.map((l) => [at(l.lat, l.lon), l]));
+    for (const [lat, lon, n, icon] of data.dots) {
+      const item = n === 1 ? full.get(at(lat, lon)) : null;
+      if (item) left.delete(item);
+      points.push([lat, lon, n, item || icon]);
+    }
+  }
+  for (const l of left) points.push([Number(l.lat), Number(l.lon), 1, l]);
+  return { key, bbox, zoom, at: Date.now(), whole: !data.cells, cells: data.cells || [], points: points.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])), list };
+};
+
+// Cadre plus fin que l'écran = trop de points serrés : un cadre plus large passe avant lui dès deux zooms d'écart
+const cost = (f, zoom) => (f.whole ? -1 : f.zoom > zoom ? (f.zoom - zoom) * 2 : zoom - f.zoom);
+
+const compose = (key, { bbox, zoom }) => {
+  const used = [];
+  for (const f of frames.filter((f) => f.key === key).sort((a, b) => cost(a, zoom) - cost(b, zoom))) {
+    if (!used.some((u) => inside(f.bbox, u.bbox))) used.push(f);
+  }
+  // premier cadre qui couvre l'écran : les suivants ne servent qu'autour, en petits points et groupes
+  const last = Math.max(0, used.findIndex((f) => inside(bbox, f.bbox)));
+  const points = [], cells = [], list = [];
+  const seen = new Set();
+  used.forEach((f, i) => {
+    const free = (lat, lon) => { for (let j = 0; j < i; j++) if (holds(used[j].bbox, lat, lon)) return false; return true; };
+    for (const p of f.points) if (!seen.has(p[3]?.id) && free(p[0], p[1])) points.push(p);
+    for (const c of f.cells) if (free(c.lat, c.lon)) cells.push(c);
+    if (last && i <= last) for (const l of f.list) if (!seen.has(l.id) && free(Number(l.lat), Number(l.lon))) list.push(l);
+    for (const l of f.list) seen.add(l.id);
+  });
+  // un seul cadre suffit : sa liste telle quelle, la carte voit que rien n'a changé et ne redessine pas ses pastilles
+  return { used, main: used[last], points, cells, list: last ? list : used[0].list };
+};
 
 export const useMapStore = defineStore('Map', {
   state: () => ({
@@ -36,7 +102,7 @@ export const useMapStore = defineStore('Map', {
     resumed: !!keepGet('spotsRequested'), // page rechargée en cours de session (iOS) : copie locale des points autorisée
     globalCache: { key: null, list: null },
     needsCountry: false,
-    world: null, // aucun pays coché : { key, bbox, zoom, cells, dots } du dernier cadre chargé (cells null = vrais points seulement)
+    world: null, // aucun pays coché : { used, grouped, count, cells, points } composé des cadres chargés (grouped faux = vrais points seulement)
     // Lien partagé (un point ou une liste) : points fournis par la page, carte floutée jusqu'à « Load map »
     sharedLoaded: false,
     sharedCardOpen: true, // fiche du point partagé (page /location/:id), rouverte par un tap sur le point
@@ -50,7 +116,7 @@ export const useMapStore = defineStore('Map', {
     setView(bbox, zoom) {
       view = { bbox, zoom };
       if (waiting) this.loadWorld(waiting);
-      else if (this.world) this.loadWorld();
+      else if (active && this.type === 'location' && this.loaded.filters) this.loadWorld();
     },
     setZone(zone) {
       this.zone = zone;
@@ -87,6 +153,7 @@ export const useMapStore = defineStore('Map', {
         if (this.type === 'location' && !useTripStore().result && !this.zone && framed) return await this.loadWorld(filtersSnapshot, force);
         if (this.world) { this.world = null; this.locations = []; }
         wanted = null;
+        restart(null);
 
         // trajet affiché : ses spots, relus seulement si les filtres ont changé (le cache du pays n'est pas touché)
         const trip = useTripStore();
@@ -140,25 +207,58 @@ export const useMapStore = defineStore('Map', {
       waiting = view ? null : filters;
       if (!view) return;
       const key = JSON.stringify({ account: useAuthStore().userProfile?.id, ...filters });
-      if (!force && !this.world && kept?.world.key === key) {
-        this.world = kept.world;
-        this.locations = kept.list;
-      }
-      const same = !force && this.world?.key === key && inside(view.bbox, this.world.bbox);
-      if (same && (!this.world.cells || this.world.zoom === view.zoom)) return;
-      const [s, w, n, e] = view.bbox;
-      const [dy, dx] = [(n - s) * 0.3, (e - w) * 0.3];
-      const { zoom } = view;
-      const bbox = [s - dy, w - dx, n + dy, e + dx];
-      const mine = (wanted = Symbol());
+      if (force) frames = [];
+      if (force || key !== active) restart(key);
+      wanted = null;
       this.needsCountry = false;
       this.loaded = { type: this.type, typeId: this.typeId, filters };
-      let data = null;
-      try { data = await request('POST', `${import.meta.env.VITE_LOCATIONS_ENDPOINT}/world`, { ...filters, bbox, zoom }); } catch (error) { console.error('Error fetching world:', error); }
-      if (!data || wanted !== mine || this.type !== 'location' || useTripStore().result) return;
-      this.world = markRaw({ key, bbox, zoom, cells: data.cells || null, dots: data.dots || null });
-      this.locations = markRaw(data.list || []);
-      kept = { world: this.world, list: this.locations };
+      this.showWorld();
+      const { bbox, zoom } = view;
+      const fits = (f) => (f.whole || f.zoom === zoom) && inside(bbox, f.bbox);
+      if (frames.some((f) => f.key === key && Date.now() - f.at < FRESH_MS && fits(f))) return this.loadAround();
+      if (!pending.some(fits)) await this.loadFrame(grow(bbox, 0.35), zoom) // un peu plus que la marge du canvas;
+    },
+    async loadFrame(bbox, zoom, quiet = failures > 0) {
+      const key = active, mine = run, job = { bbox, zoom };
+      pending.push(job);
+      let data = null, status = 0;
+      try { data = await request('POST', `${import.meta.env.VITE_LOCATIONS_ENDPOINT}/world`, { ...this.loaded.filters, bbox, zoom }, { quiet }); } catch (error) { status = error?.status || 0; console.error('Error fetching world:', error); }
+      if (mine !== run) return;
+      pending = pending.filter((j) => j !== job);
+      if (!data) {
+        // réseau faible ou serveur occupé : on redemande, sinon la zone resterait vide jusqu'au prochain geste
+        if ((status && status < 500) || failures >= MAX_RETRY) return;
+        failures++;
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => { if (mine === run && this.type === 'location') this.loadWorld(); }, failures * 2000);
+        return;
+      }
+      failures = 0;
+      frames = [makeFrame(key, bbox, zoom, data), ...frames.filter((f) => f.key !== key || f.zoom !== zoom || !inside(f.bbox, bbox))].slice(0, MAX_FRAMES);
+      if (this.type !== 'location' || useTripStore().result) return;
+      this.showWorld();
+      this.loadAround();
+    },
+    // Vue plus large, demandée au calme : elle est déjà là quand on dézoome ou qu'on glisse loin
+    loadAround() {
+      clearTimeout(aroundTimer);
+      const mine = run;
+      aroundTimer = setTimeout(() => {
+        if (mine !== run || !view || pending.length || this.type !== 'location' || navigator.connection?.saveData) return;
+        const { bbox, zoom } = view;
+        if (zoom < 4) return;
+        const wide = grow(bbox, 1);
+        if (frames.some((f) => f.key === active && (f.whole || f.zoom < zoom) && inside(wide, f.bbox))) return;
+        const z = Math.max(2, zoom - 3);
+        this.loadFrame(grow(bbox, (2 ** (zoom - z) * 1.4 - 1) / 2), z, true);
+      }, 400);
+    },
+    showWorld(force = false) {
+      if (!view || !frames.some((f) => f.key === active)) return;
+      const { used, main, points, cells, list } = compose(active, view);
+      if (!force && this.world?.used.length === used.length && this.world.used.every((f, i) => f === used[i])) return;
+      this.world = markRaw({ used, main, grouped: !main.whole, count: main.list.length, cells, points });
+      this.locations = markRaw(list);
     },
     // Petit point touché : le serveur n'envoie que sa position, on lui demande le spot au même endroit, avec les mêmes filtres
     async spotAt(lat, lon) {
@@ -179,13 +279,23 @@ export const useMapStore = defineStore('Map', {
         if (list) this.globalCache = { ...this.globalCache, list: markRaw(updated ? list.map((l) => (l.id === id ? { ...l, ...updated } : l)) : list.filter((l) => l.id !== id)) };
         return;
       }
-      if (this.type === 'location' && this.world) kept = { world: this.world, list: markRaw([...this.locations]) };
+      if (this.type === 'location' && this.world) {
+        const fix = (l) => (l.id === id ? { ...l, ...updated } : l);
+        frames = frames.map((f) => (!f.list.some((l) => l.id === id) ? f : {
+          ...f,
+          list: updated ? f.list.map(fix) : f.list.filter((l) => l.id !== id),
+          points: updated ? f.points.map((p) => (p[3]?.id === id ? [p[0], p[1], p[2], fix(p[3])] : p)) : f.points.filter((p) => p[3]?.id !== id),
+        }));
+        this.showWorld(true);
+      }
       else if (this.type === 'location' && this.globalCache.key) this.globalCache = { ...this.globalCache, list: markRaw([...this.locations]) };
     },
     // Suppression en masse : les points gardés en mémoire et sur l'appareil sont relus au prochain affichage
     dropSpots() {
       this.globalCache = { key: null, list: null };
-      this.world = kept = null;
+      frames = [];
+      restart(null);
+      this.world = null;
       this.locations = [];
       return bigSet('spots', null);
     },

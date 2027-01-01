@@ -1,5 +1,6 @@
 <script setup>
 import Title from '@/components/Title.vue'
+import ImportTabs from '@/components/ImportTabs.vue'
 import { ref, computed, onMounted } from 'vue'
 import { toast } from 'vue3-toastify'
 import { request } from '@/services/api'
@@ -228,9 +229,10 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Title title="KML imports" />
+  <Title title="Importers" />
 
   <div class="imports-page page-width">
+    <ImportTabs />
     <!-- Header visual description -->
     <div class="imports-page__header-intro">
       <h2>KML & KMZ Importer</h2>

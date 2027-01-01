@@ -1,11 +1,15 @@
 <script setup>
 import Title from '@/components/Title.vue'
-import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
+import ImportTabs from '@/components/ImportTabs.vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
 import { toast } from 'vue3-toastify'
 import { request, streamUrl } from '@/services/api'
 
 
+const route = useRoute()
 const importers = ref([])
+const shown = computed(() => importers.value.filter((i) => i.key === route.params.key))
 const schedule = ref([])
 // État par importeur : options saisies, job en cours, logs, flux SSE
 const ui = reactive({})
@@ -97,6 +101,7 @@ onBeforeUnmount(() => {
 <template>
   <Title title="Importers" />
   <div class="importers page-width">
+    <ImportTabs />
     <p class="importers__intro">
       Open sources with coordinates <b>and</b> an image only. Already imported records, points near an invalid spot and
       places already on the map (≈40 m) are skipped. Start with a <b>dry run</b>: it only counts, nothing is written.
@@ -112,10 +117,10 @@ onBeforeUnmount(() => {
           <small v-if="t.last">last: {{ t.last.result }}</small>
         </li>
       </ul>
-      <p class="importers__schedule-note">Random time every day (imports 7:00-15:00), dedup at the end of the afternoon after the imports. Reports go to admins only.</p>
+      <p class="importers__schedule-note">Random time every day (Pinterest 0:00-2:00 UTC, other imports 7:00-15:00), dedup at the end of the afternoon after the imports. Reports go to admins only.</p>
     </div>
 
-    <section v-for="imp in importers" :key="imp.key" class="importer" :class="{ 'is-running': isRunning(imp.key) }">
+    <section v-for="imp in shown" :key="imp.key" class="importer" :class="{ 'is-running': isRunning(imp.key) }">
       <header class="importer__head">
         <h3>{{ imp.source }}</h3>
         <span class="importer__state" v-if="ui[imp.key]?.job" :class="`is-${ui[imp.key].job.state}`">

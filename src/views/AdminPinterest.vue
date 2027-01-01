@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted, shallowRef, watch, nextTick } fr
 import { toast } from 'vue3-toastify'
 
 import Title from '@/components/Title.vue'
+import ImportTabs from '@/components/ImportTabs.vue'
 import { request, streamUrl } from '@/services/api'
 
 const ADMIN_ENDPOINT = '/admin/pinterest'
@@ -242,9 +243,10 @@ onUnmounted(closeStream)
 </script>
 
 <template>
-  <Title title="Pinterest" />
+  <Title title="Importers" />
 
   <div class="admin-pinterest page-width">
+    <ImportTabs />
     <header class="admin-pinterest__header">
       <div>
         <h2>Pinterest Manager</h2>
@@ -322,7 +324,7 @@ onUnmounted(closeStream)
 
       <div class="admin-pinterest__settings-grid">
         <label class="admin-pinterest__field admin-pinterest__field--toggle">
-          <span>Daily import (random time, 7:00-15:00)</span>
+          <span>Daily import (random time, 0:00-2:00 UTC)</span>
           <div class="toggle">
             <input type="checkbox" id="cron-enabled" :checked="settings.cron_enabled === 1"
               @change="settings.cron_enabled = $event.target.checked ? 1 : 0" />

@@ -18,9 +18,7 @@ const SECTIONS = [
     {
         title: 'Spots',
         items: [
-            { to: '/admin/importers', label: 'Importers', icon: 'file-import', hint: 'Commons, Wikidata, Flickr' },
-            { to: '/admin/pinterest', label: 'Pinterest', icon: 'thumbtack' },
-            { to: '/admin/imports', label: 'KML imports', icon: 'map-location-dot' },
+            { to: '/admin/importers', label: 'Importers', icon: 'file-import', hint: 'Pinterest, Commons, KML…' },
             { to: '/admin/dedup', label: 'Deduplication', icon: 'layer-group' },
             { to: '/admin/remove', label: 'Location remover', icon: 'trash' },
             { to: '/admin/sources', label: 'Sources', icon: 'database' },

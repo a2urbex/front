@@ -57,7 +57,6 @@ const onError = (zoom) => {
         @load="onLoad"
         @error="onError(level)"
       />
-      <i class="sat-view__dot"></i>
     </div>
     <Transition name="sat-load"><span v-if="loading" class="sat-view__loader"><i class="ios-spinner" aria-hidden="true"></i></span></Transition>
     <small v-if="credit" class="sat-view__credit">Satellite · Esri, Maxar</small>
@@ -78,10 +77,6 @@ const onError = (zoom) => {
   }
   &.is-ready &__square { opacity: 1; transform: translate(-50%, -50%); }
   &.is-ready &__wait { opacity: 0; animation-play-state: paused; }
-  &__dot {
-    position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
-    background: var(--tint); box-shadow: 0 0 0 2px #fff, 0 1px 6px rgba(0, 0, 0, 0.7);
-  }
   &__loader {
     position: absolute; top: 50%; left: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; display: grid; place-items: center;
     border-radius: 50%; background: rgba(0, 0, 0, 0.45);

@@ -134,7 +134,7 @@ const handleSubmit = async () => {
 </script>
 
 <template>
-    <Title title="Account settings" />
+    <Title title="Edit profile" />
 
     <form class="ios-page account-page" @submit.prevent="handleSubmit">
         <!-- En-tête : couverture + photo, chacune remplaçable d'un tap -->

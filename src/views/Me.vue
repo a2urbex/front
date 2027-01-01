@@ -1,5 +1,5 @@
 <script setup>
-import { navSource } from '@/utilities/deskPanel';
+import { desktopQuery, navSource } from '@/utilities/deskPanel';
 import { computed, ref, onMounted } from 'vue';
 import { toast } from 'vue3-toastify';
 import Title from '@/components/Title.vue';
@@ -126,7 +126,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Title title="Profile" />
+  <Title :title="desktopQuery.matches ? 'Account settings' : 'Profile'" />
   <div class="ios-page ios-page--cols">
     <header class="me-hero">
       <router-link class="me-hero__id" :to="`/profile/${me.id}`">
@@ -157,7 +157,7 @@ onMounted(async () => {
         </router-link>
         <router-link v-if="!demo" class="ios-row" to="/edit-profile">
           <span class="ios-icon"><font-awesome-icon :icon="['fas', 'gear']" /></span>
-          <span class="ios-row__label">Account settings</span>
+          <span class="ios-row__label">Edit profile and password</span>
           <svg class="ios-chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.4 0 0 1.4 5.1 6.5 0 11.6 1.4 13l6.5-6.5Z" /></svg>
         </router-link>
       </div>

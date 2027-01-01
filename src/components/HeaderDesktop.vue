@@ -3,9 +3,7 @@ import { navSource } from '@/utilities/deskPanel';
 import { apiImage } from '@/utilities/apiImage';
 import ExplorationBar from '@/components/ExplorationBar.vue';
 import DemoBanner from '@/components/DemoBanner.vue';
-import { isDemo } from '@/demo/session';
 import { forceAppUpdate } from '@/utilities/appUpdate';
-const demo = isDemo();
 import { computed, ref } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useVersionStore } from '@/stores/version';
@@ -28,6 +26,7 @@ const status = computed(() => versionStore.status);
 const isLoggedIn = computed(() => authStore.token !== null);
 const userProfile = computed(() => authStore.userProfile);
 const isLocationsRoute = computed(() => router.currentRoute.value.path === '/locations');
+const isSettingsRoute = computed(() => /^\/(me|edit-profile)(\/|$)/.test(router.currentRoute.value.path));
 const isFavoritesRoute = computed(() => router.currentRoute.value.path.includes('/favorites/'));
 
 const profileImageUrl = computed(() => {
@@ -96,20 +95,20 @@ const clearCache = forceAppUpdate;
         </div>
       </div>
 
+      <ExplorationBar />
+
       <div class="header-desktop__section header-desktop__section--secondary">
         <p class="header-desktop__section-label">Account</p>
-        <router-link class="header-desktop__nav-link" @click="navSource = 'sidebar'" to="/me">
+        <router-link class="header-desktop__nav-link" :class="{ 'router-link-active': isSettingsRoute }" @click="navSource = 'sidebar'" to="/me">
           <font-awesome-icon v-if="status === 'up-to-date'" :icon="['fa', 'wrench']" />
           <font-awesome-icon v-else-if="status === 'outdated'" :icon="['fa', 'triangle-exclamation']" />
-          <span>Profile</span>
+          <span>Account settings</span>
         </router-link>
         <router-link v-if="userProfile.isAdmin" class="header-desktop__nav-link" @click="navSource = 'sidebar'" to="/admin">
           <font-awesome-icon :icon="['fa', 'gear']" />
           <span>Admin</span>
         </router-link>
       </div>
-
-      <ExplorationBar />
 
       <div class="header-desktop__section header-desktop__section--user">
         <div class="header-desktop__profile" @click="toggleUserSection">
@@ -128,11 +127,6 @@ const clearCache = forceAppUpdate;
           <router-link class="header-desktop__nav-link" @click="navSource = 'sidebar'" :to="'/profile/' + userProfile.id">
             <font-awesome-icon :icon="['fa', 'user']" />
             <span>My profile</span>
-          </router-link>
-
-          <router-link v-if="!demo" class="header-desktop__nav-link" @click="navSource = 'sidebar'" to="/edit-profile">
-            <font-awesome-icon :icon="['fa', 'gear']" />
-            <span>Account settings</span>
           </router-link>
 
           <button class="header-desktop__logout" @click="logout">

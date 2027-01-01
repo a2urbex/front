@@ -77,8 +77,11 @@
       padding-bottom: 1.5rem;
     }
 
-    &--user {
+    &--secondary {
       margin-top: auto;
+    }
+
+    &--user {
       padding-top: 0.75rem;
       border-top: 1px solid $contrast-1;
       gap: 0.6rem;

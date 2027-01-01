@@ -22,7 +22,7 @@ export const haptic = () => {
   } catch {}
 };
 
-const TICK = '.bottom-nav__tab, .ios-segmented > button, .view-toggle, .map-ctrl-btn';
+const TICK = '.bottom-nav__tab, .ios-segmented > :is(button, a), .view-toggle, .map-ctrl-btn';
 export const startTapHaptics = () => {
   document.addEventListener('click', (e) => {
     // clic simulé par haptic() lui-même sur iOS

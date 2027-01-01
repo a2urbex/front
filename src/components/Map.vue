@@ -1,4 +1,7 @@
 <script setup>
+import { LightCanvas } from '@/utilities/lightCanvas'
+import { mapStyle } from '@/utilities/mapStyle'
+import { satelliteLayers } from '@/utilities/aerialLayers'
 import { keepGet, keepSet } from '@/utilities/sessionKeep'
 import { isDeskPanel, desktopQuery } from '@/utilities/deskPanel'
 import { toRaw, watch, ref, computed, nextTick, onBeforeUnmount } from 'vue';
@@ -95,26 +98,32 @@ const typeColor = (item) => {
   if (TYPE_COLORS[k]) return TYPE_COLORS[k]
   let h = 0
   for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) | 0
-  return k ? FALLBACK[Math.abs(h) % FALLBACK.length] : '#636366'
+  return k ? FALLBACK[Math.abs(h) % FALLBACK.length] : '#d97f06'
 }
 
-const buildIcon = (item) => L.divIcon({
+const buildIcon = (item, extra) => L.divIcon({
   html: `<span class="map-dot" style="--c:${typeColor(item)}">${glyph(item.categoryIcon)}</span>`
     + (statusEmoji(item) ? `<span class="map-pin-status">${statusEmoji(item)}</span>` : '')
     + (isActiveList.value ? `<span class="map-pin-dist">${position.labelTo(item)}</span>` : ''),
-  className: ['map-pin', isNew(item) && 'map-pin--new', item.status === 'invalid' && 'map-pin--invalid'].filter(Boolean).join(' '),
+  className: ['map-pin', extra, isNew(item) && 'map-pin--new', item.status === 'invalid' && 'map-pin--invalid'].filter(Boolean).join(' '),
   iconSize: [24, 24],
   iconAnchor: [12, 12],
 })
 
-// Clusters : carré à bords francs avec le compte en mono
+// Groupes : la couleur dit combien il y a de spots, la taille varie peu pour laisser voir la carte
+const HEAT = [[1000, '#ff375f'], [200, '#ff7a1a'], [20, '#ffb01f'], [0, '#2fb5c7']]
+const heatOf = (n) => HEAT.find(([min]) => n >= min)[1]
 const clusterIcon = (c) => {
   const n = c.getChildCount()
-  const size = n < 10 ? 20 : n < 100 ? 24 : n < 1000 ? 28 : 32
-  return L.divIcon({ html: `<span>${n >= 1000 ? `${(n / 1000).toFixed(n < 10000 ? 1 : 0)}k` : n}</span>`, className: 'map-cluster', iconSize: [size, size] })
+  const size = Math.round(20 + Math.min(1, Math.log10(n) / 3.3) * 11)
+  const label = n >= 1000 ? `${(n / 1000).toFixed(n < 10000 ? 1 : 0)}k` : n
+  return L.divIcon({ html: `<span style="--c:${heatOf(n)}">${label}</span>`, className: 'map-cluster', iconSize: [size, size] })
 }
 
+let loneMarker = null // spot ouvert depuis un petit point : il n'a pas de pastille, on la pose le temps de la fiche
 const clearSelection = () => {
+  loneMarker?.remove()
+  loneMarker = null
   if (selectedEl) {
     selectedEl.classList.remove('map-pin--selected')
     selectedEl = null
@@ -123,7 +132,10 @@ const clearSelection = () => {
 
 const selectMarker = (item) => {
   clearSelection()
-  const marker = markersById.get(item.id)
+  let marker = markersById.get(item.id)
+  if (!marker && map && Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon))) {
+    marker = loneMarker = L.marker([Number(item.lat), Number(item.lon)], { icon: buildIcon(item) }).addTo(map)
+  }
   if (!marker) return
   marker.setZIndexOffset(1000)
   const el = marker.getElement() // null si le marker est replié dans un cluster
@@ -150,11 +162,13 @@ if (!recalculate.spaced) {
   }
   L.MarkerCluster.prototype._recalculateBounds.spaced = true
 }
+const isList = () => ['favorite', 'shared'].includes(mapStore.type)
 const newCluster = () => {
   const c = L.markerClusterGroup({
     chunkedLoading: true,
     chunkProgress: (n, total) => { if (n === total) done.add(c) },
     maxClusterRadius: clusterRadius,
+    disableClusteringAtZoom: isList() ? 0 : null, // une liste montre chaque spot avec l'icône de son type
     animate: false,            // pas d'animation de regroupement -> nettement moins de lag au zoom/pan
     removeOutsideVisibleBounds: true,
     iconCreateFunction: clusterIcon,
@@ -177,6 +191,76 @@ const renderCells = () => {
   if (!map || !cells) return
   cellLayer = L.layerGroup(cells.map(({ n, lat, lon }) => L.marker([lat, lon], { icon: clusterIcon({ getChildCount: () => n }) })
     .on('click', () => map.setView([lat, lon], Math.min(map.getZoom() + 2, 18))))).addTo(map)
+}
+// Semis : un petit point par endroit où il y a des spots, sous les groupes, pour montrer la vraie densité
+let dotLayer = null
+let dotCanvas = null
+const dotRadius = (zoom) => Math.min(5.5, Math.max(2.3, zoom * 0.65 - 1.5))
+const dotHeat = (n) => (n >= 30 ? '#ff375f' : n >= 6 ? '#ff7a1a' : '#ffb01f')
+// Leaflet renvoie le dernier point dessiné sous le doigt, on veut le plus proche
+const nearestDot = (dots, at) => {
+  const gap = ([lat, lon]) => map.latLngToContainerPoint([lat, lon]).distanceTo(at)
+  return dots.reduce((best, d) => { const g = gap(d); return g < best.g ? { g, d } : best }, { g: Infinity }).d
+}
+const openDot = async ([lat, lon, n, what]) => {
+  if (what?.id) return displayOverlay(what)
+  const spot = (n === 1 || what) && await mapStore.spotAt(lat, lon)
+  if (spot) displayOverlay(spot)
+  else map?.setView([lat, lon], Math.min(map.getZoom() + 2, 18))
+}
+// Lumières de nuit : carte générale seulement, une liste ou un trajet garde ses pastilles
+const isNight = () => mapStyle.value === 'night' && mapStore.type === 'location' && !trip.result
+const TYPES_FROM = desktopQuery.matches ? 7 : 6 // l'icône des types connus, dès le premier zoom sur le pays
+const PINS_FROM = 9 // puis l'épingle des autres spots
+const GROUPS_FROM = 16 // tout près, le groupe sert à séparer les spots posés au même endroit
+const styleNight = () => mapEl.value?.classList.toggle('is-night', isNight() && map.getZoom() < GROUPS_FROM)
+let pinLayer = null
+let nightDots = []
+// Pastilles de nuit, espacées à l'écran : les spots qui n'ont pas la place restent des lumières
+const renderNightPins = (dots) => {
+  pinLayer?.remove()
+  pinLayer = null
+  const zoom = map.getZoom()
+  if (!isNight() || zoom < TYPES_FROM || zoom >= GROUPS_FROM) return
+  const iconOf = (d) => (typeof d[3] === 'string' ? d[3] : d[3]?.categoryIcon)
+  const near = zoom >= 12 ? 14 : zoom >= 9 ? 26 : zoom >= 8 ? 32 : 40
+  const kept = []
+  const place = (d, gap) => {
+    const at = map.project([d[0], d[1]], zoom)
+    if (kept.every((k) => Math.max(Math.abs(k.at.x - at.x), Math.abs(k.at.y - at.y)) >= gap)) kept.push({ at, d })
+  }
+  dots.filter(iconOf).forEach((d) => place(d, near))
+  if (zoom >= PINS_FROM) dots.filter((d) => !iconOf(d) && d[2] === 1).forEach((d) => place(d, zoom >= 12 ? 14 : 36))
+  pinLayer = L.layerGroup(kept.map(({ d }) => L.marker([d[0], d[1]], { icon: buildIcon(d[3]?.id ? d[3] : { categoryIcon: d[3] }, 'map-pin--night') })
+    .on('click', () => openDot(d)))).addTo(map)
+}
+// vue de loin, tout le pays est couvert : la base baisse pour que seules les zones denses brillent
+const lightOf = (n, zoom) => Math.min(1, (!mapStore.world?.cells ? 0.95 : zoom < 7 ? 0.5 : zoom < 8 ? 0.65 : 0.85) + Math.log10(n) * 0.3)
+const sizeOf = (n, zoom) => (isNight() ? dotRadius(zoom) * 2.2 * (1 + Math.min(0.5, Math.log10(n) * 0.25)) : dotRadius(zoom) + Math.min(1.2, Math.log10(n) * 0.6))
+const renderDots = () => {
+  dotLayer?.remove()
+  dotLayer = null
+  if (!map) return
+  styleNight()
+  nightDots = []
+  renderNightPins(nightDots)
+  if (isList()) return
+  const night = isNight()
+  if (dotCanvas && dotCanvas.night !== night) { dotCanvas.remove(); dotCanvas = null }
+  if (!dotCanvas) dotCanvas = Object.assign(night ? new LightCanvas({ pane: 'dotPane', padding: 0.3 }) : L.canvas({ pane: 'dotPane', padding: 0.3, tolerance: 7 }), { night })
+  const clip = mapStore.clipTo
+  const spots = (mapStore.locations || []).filter((l) => !clip || !l.dateAdd || Date.parse(l.dateAdd) <= clip).map((l) => [Number(l.lat), Number(l.lon), 1, l]).filter((d) => Number.isFinite(d[0]) && Number.isFinite(d[1]))
+  const dots = mapStore.world?.dots || spots
+  nightDots = mapStore.world?.dots ? [...spots, ...dots] : spots
+  renderNightPins(nightDots)
+  dotLayer = L.layerGroup(dots.map(([lat, lon, n]) => L.circleMarker([lat, lon], {
+    renderer: dotCanvas, color: '#14100a', weight: night ? 0 : 1, opacity: 0.7, fillColor: dotHeat(n), fillOpacity: 1,
+    n, light: lightOf(n, map.getZoom()), radius: sizeOf(n, map.getZoom()),
+  }).on('click', (e) => {
+    if (drawMode.value || trip.picking) return // le tracé et le choix d'un trajet attendent le clic de la carte
+    L.DomEvent.stopPropagation(e)
+    openDot(nearestDot(dots, e.containerPoint))
+  }))).addTo(map)
 }
 // Jeux de points déjà dessinés (carte globale, liste) : remis tels quels au retour, sans tout redessiner
 let layerCache = []
@@ -219,7 +303,7 @@ const renderMarkers = (force = false) => {
   // Cadrage une fois par jeu de points : une liste (favoris ou partagée) sur ses spots ;
   // un point partagé seul à l'échelle du pays autour de lui (pas de gros zoom)
   const fitKey = `${mapStore.type}:${mapStore.typeId}`
-  if (['favorite', 'shared'].includes(mapStore.type) && layers.length && fittedList !== fitKey) {
+  if (isList() && layers.length && fittedList !== fitKey) {
     fittedList = fitKey
     follow = false
     if (layers.length === 1) {
@@ -549,11 +633,7 @@ const setBaseLayer = () => {
   if (!map) return
   if (baseLayer) map.removeLayer(baseLayer)
   baseLayer = satellite.value
-    ? L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
-        maxZoom: 19,
-        maxNativeZoom: 18,
-      })
+    ? satelliteLayers()
     : L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         maxZoom: 19,
@@ -579,8 +659,9 @@ const initMap = () => {
   if (map || !mapEl.value) return
   map = L.map(mapEl.value, { center, zoom })
   touched = false
-  // vue gardée pour la session (iOS peut recharger la PWA en arrière-plan) : on la reprend telle quelle
-  const kept = keepGet('mapView')
+  // vue gardée pour la session (iOS peut recharger la PWA en arrière-plan) : on la reprend telle quelle.
+  // Ordinateur : toujours le pays entier à l'arrivée
+  const kept = !desktopQuery.matches && keepGet('mapView')
   if (kept && mapStore.type === 'location') { map.setView(kept.center, kept.zoom, { animate: false }); touched = true }
   map.on('moveend', () => {
     if (!map) return
@@ -595,6 +676,9 @@ const initMap = () => {
   mapEl.value.addEventListener('pointerdown', markTouched)
   mapEl.value.addEventListener('wheel', markTouched, { passive: true })
   applyDefaultView()
+  const dotPane = map.createPane('dotPane').style
+  dotPane.zIndex = 340
+  map.on('zoomend', () => { styleNight(); renderNightPins(nightDots); dotLayer?.eachLayer((d) => { d.options.light = lightOf(d.options.n, map.getZoom()); d.setRadius(sizeOf(d.options.n, map.getZoom())) }) })
   map.createPane('userPane').style.zIndex = 650
   const band = map.createPane('tripBandPane').style
   band.zIndex = 350
@@ -629,6 +713,7 @@ const initMap = () => {
   }, 250)
   renderMarkers()
   renderCells()
+  renderDots()
   shareView()
 }
 
@@ -657,7 +742,7 @@ const destroyMap = () => {
   }
   if (cluster) neutralize(cluster)
   cluster = null
-  cellLayer = null
+  cellLayer = dotLayer = dotCanvas = loneMarker = null
   shown = null
   layerCache = []
   markersById = new Map()
@@ -710,6 +795,7 @@ watch(() => mapStore.open, async (open) => {
 
 watch(() => [mapStore.locations, mapStore.clipTo], () => renderMarkers());
 watch(() => mapStore.world, renderCells);
+watch(() => [mapStore.world, mapStore.locations, mapStore.clipTo, mapStyle.value, trip.result], renderDots);
 
 watch(() => locationStore.selectedFilters, async () => {
   if (mapStore.open && canLoad()) mapStore.getMapLocations();
@@ -798,7 +884,7 @@ onBeforeUnmount(destroyMap)
           <button class="map-topbar__search" @click="openSearch">
             <font-awesome-icon :icon="['fas', 'magnifying-glass']" />
             <span>{{ filterStore.query || 'City, spot or filters' }}</span>
-            <small v-if="mapStore.locations?.length">{{ mapStore.locations.length.toLocaleString('en-US') }}</small>
+            <small v-if="mapStore.locations?.length && !mapStore.world?.cells">{{ mapStore.locations.length.toLocaleString('en-US') }}</small>
             <b v-if="activeFilterCount" :key="activeFilterCount" class="map-topbar__count" :aria-label="`${activeFilterCount} filters on`">{{ activeFilterCount }}</b>
           </button>
         </div>

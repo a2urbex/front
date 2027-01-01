@@ -442,7 +442,6 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
 // sections : pas de traits, juste de l'air et un petit en-tête gris comme dans le Finder
 .header-desktop__section { gap: 2px !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
 .header-desktop__section + .header-desktop__section { border-top: 0 !important; }
-.header-desktop__section--user { margin-top: auto; }
 .header-desktop__section-label { margin: 0 0 4px !important; padding: 0 10px !important; font: 600 11px $font-body !important; color: $label-3 !important; text-transform: uppercase !important; letter-spacing: 0.04em !important; }
 .header-desktop__nav-link, .header-desktop__add {
   display: flex !important; align-items: center; gap: 10px !important; min-height: 32px; padding: 0 10px !important; border: 0 !important; border-radius: 7px !important;
@@ -514,8 +513,8 @@ body.has-large-title #app .content { padding-top: calc(60px + env(safe-area-inse
 // Contrôle segmenté générique
 .ios-segmented {
   @include ios-segmented-track;
-  > button { @include ios-segmented-item; display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
-  > button.on { @include ios-segmented-on; }
+  > :is(button, a) { @include ios-segmented-item; display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+  > .on { @include ios-segmented-on; }
   .ios-badge { min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; }
 }
 
@@ -955,3 +954,8 @@ $deskPanel: 420px;
 @keyframes page-out-left { to { transform: translateX(-28%); filter: brightness(0.6); } }
 @keyframes page-out-right { to { transform: translateX(100%); } }
 @keyframes page-in-left { from { transform: translateX(-28%); filter: brightness(0.6); } }
+.map-style-icon {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #14100a; font: 700 11px $font-body;
+  &.is-groups { background: #ffb01f; border: 1.5px solid #fff; }
+  &.is-night { background: radial-gradient(circle, #fff3d6 0 8%, #ffb85c 18%, rgba(255, 138, 40, 0.35) 40%, transparent 70%); }
+}
